@@ -1,0 +1,15 @@
+{
+  "name": "odealing",
+  "description": "Claude plugins by ODealing: manage WordPress sites by chatting.",
+  "owner": {
+    "name": "ODealing",
+    "url": "https://odealing.com/"
+  },
+  "plugins": [
+    {
+      "name": "sitechat-wordpress",
+      "source": "./claude-plugin",
+      "description": "Manage all your WordPress sites from Claude: content, page builders (Elementor, WPBakery, Divi, Beaver Builder, Bricks, Oxygen, Avada), SEO, cache, plugins, WooCommerce, access and activity. Needs the SiteChat MCP WordPress plugin on each site."
+    }
+  ]
+}

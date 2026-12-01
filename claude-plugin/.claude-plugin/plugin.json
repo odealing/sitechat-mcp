@@ -1,0 +1,26 @@
+{
+  "name": "sitechat-wordpress",
+  "version": "1.1.0",
+  "description": "Manage all your WordPress sites from Claude: posts, pages, page builders (Elementor, WPBakery/Visual Composer, Divi, Beaver Builder, Bricks, Oxygen, Avada), media, SEO (Yoast, Rank Math, AIOSEO), plugins, themes, cache (WP Rocket, LiteSpeed, W3TC), users, settings, WooCommerce, plus access and activity reviews. Connect each site by pasting its SiteChat connection key.",
+  "author": {
+    "name": "ODealing",
+    "url": "https://odealing.com/"
+  },
+  "keywords": [
+    "wordpress",
+    "seo",
+    "yoast",
+    "rank-math",
+    "wp-rocket",
+    "litespeed",
+    "woocommerce",
+    "multisite",
+    "elementor",
+    "wpbakery",
+    "divi",
+    "beaver-builder",
+    "bricks"
+  ],
+  "license": "GPL-2.0-or-later",
+  "homepage": "https://odealing.com/"
+}

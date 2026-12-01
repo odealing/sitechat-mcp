@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sitechat": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/sitechat-hub.mjs"]
+    }
+  }
+}

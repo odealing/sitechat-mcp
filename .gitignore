@@ -1,0 +1,5 @@
+tests/tools.json
+dist/
+*.zip
+*.plugin
+.DS_Store
