@@ -18,34 +18,50 @@ add_action('scmcp_register_tools', function () {
     }]);
 
   scmcp_tool(['name' => 'media_upload', 'title' => 'Upload media', 'cap' => 'upload_files', 'mode' => 'write',
-    'desc' => 'Add an image or file to the media library from a direct public URL (url; must be the image file itself, not a web page) or base64 data (base64 + filename). Optionally set title, alt text, caption, attach it to a post (post_id) and make it that post\'s featured image (set_featured). The same URL is not imported twice. To put the image inside the post text, use the returned url in an <img> tag (or let post_create/post_update import images automatically).',
-    'props' => ['url' => ['type' => 'string'], 'base64' => ['type' => 'string', 'description' => 'File contents, base64 (max ~15 MB)'], 'filename' => ['type' => 'string'],
-                'title' => ['type' => 'string'], 'alt' => ['type' => 'string'], 'caption' => ['type' => 'string'], 'post_id' => ['type' => 'integer'], 'set_featured' => ['type' => 'boolean']],
+    'desc' => 'Add an image to the media library. Give exactly one source: file (ChatGPT: the image from the conversation, incl. generated images; ChatGPT fills in a download link), url (a public or temporary signed https URL of the image file itself, not a web page), upload_id (after uploading to a media_upload_link), base64 (+ filename, + sha256; small files only) or media_id (reuse). A path like /mnt/data/x.png is NOT a source. JPEG/PNG are converted to WebP and resized when that makes them smaller. Optionally set filename, title, alt, caption, description; attach to post_id, make it the featured image (set_featured) and/or insert it into the post content (insert). Identical files are not uploaded twice.',
+    'defs' => ['OpenAIFile' => scmcp_openai_file_schema()],
+    'meta' => ['openai/fileParams' => ['file']],
+    'props' => [
+      'file' => ['$ref' => '#/$defs/OpenAIFile', 'description' => 'ChatGPT: the image/file from the conversation (uploaded or generated).'],
+      'url' => ['type' => 'string', 'description' => 'Direct https URL of the image (signed/temporary URLs are fine)'],
+      'upload_id' => ['type' => 'string', 'description' => 'From media_upload_link after the bytes were uploaded'],
+      'base64' => ['type' => 'string', 'description' => 'File contents as base64 or data: URI. Small files only; copied by the model, so also send sha256.'],
+      'sha256' => ['type' => 'string', 'description' => 'Hex SHA-256 of the file, to detect corrupted base64'],
+      'media_id' => ['type' => 'integer', 'description' => 'Reuse an existing media item (to set metadata, featured or insert)'],
+      'filename' => ['type' => 'string', 'description' => 'SEO file name, e.g. "st-louis-skyline" (extension is set automatically)'],
+      'title' => ['type' => 'string'], 'alt' => ['type' => 'string', 'description' => 'Alt text describing the image'], 'caption' => ['type' => 'string'], 'description' => ['type' => 'string'],
+      'post_id' => ['type' => 'integer', 'description' => 'Attach to this post/page'],
+      'set_featured' => ['type' => 'boolean', 'description' => 'Make it the featured image of post_id'],
+      'insert' => ['type' => 'object', 'description' => 'Insert into the content of post_id', 'properties' => [
+        'position' => ['type' => 'string', 'description' => 'end (default), start, after_paragraph:N, after_heading:N, or placeholder'],
+        'placeholder' => ['type' => 'string', 'description' => 'Exact text in the content to replace, e.g. [[image:hero]]'],
+        'size' => ['type' => 'string', 'enum' => ['thumbnail', 'medium', 'medium_large', 'large', 'full']],
+        'align' => ['type' => 'string', 'enum' => ['left', 'right', 'center', 'wide', 'full']],
+        'caption' => ['type' => 'string'], 'link' => ['type' => 'string']]],
+      'optimize' => ['type' => 'boolean', 'description' => 'Default true: resize/convert to WebP when it helps'],
+      'allow_duplicate' => ['type' => 'boolean', 'description' => 'Upload even if the same file is already in the library'],
+    ],
     'run' => function ($a) {
-      scmcp_admin_includes();
+      $sources = array_filter(['file' => $a['file'] ?? null, 'url' => $a['url'] ?? null, 'upload_id' => $a['upload_id'] ?? null, 'base64' => $a['base64'] ?? null, 'media_id' => $a['media_id'] ?? null], function ($v) { return $v !== null && $v !== '' && $v !== []; });
+      if (!$sources) scmcp_fail('Give one source: file, url, upload_id, base64 or media_id.', 'no_source', 'A local path like /mnt/data/image.png cannot be read by this server; see media_upload_link.');
+      if (count($sources) > 1) scmcp_fail('Give only one source; got ' . implode(', ', array_keys($sources)) . '.', 'multiple_sources');
+      $k = key($sources); $v = current($sources);
+      $src = $k === 'file' ? $v : ($k === 'base64' ? ['base64' => $v, 'filename' => $a['filename'] ?? '', 'sha256' => $a['sha256'] ?? ''] : [$k => $v]);
       $pid = scmcp_int($a, 'post_id');
-      if ($pid && !get_post($pid)) scmcp_fail("Post $pid not found.");
-      if ($pid && !current_user_can('edit_post', $pid)) scmcp_fail("Not allowed to edit post $pid.");
-      if (!empty($a['url'])) $id = scmcp_sideload($a['url'], $pid, scmcp_arg($a, 'title', ''), scmcp_arg($a, 'alt', ''));
-      elseif (!empty($a['base64'])) {
-        $name = sanitize_file_name(scmcp_arg($a, 'filename', 'upload.bin'));
-        $data = base64_decode(preg_replace('#\s+#', '', preg_replace('#^data:[^;]+;base64,#', '', $a['base64'])), true);
-        if ($data === false || $data === '') scmcp_fail('base64 is not valid');
-        if (!pathinfo($name, PATHINFO_EXTENSION) && ($fi = function_exists('finfo_open') ? finfo_buffer(finfo_open(FILEINFO_MIME_TYPE), $data) : '') && ($e = scmcp_ext_for_mime($fi))) $name .= '.' . $e;
-        $up = wp_upload_bits($name, null, $data);
-        if (!empty($up['error'])) scmcp_fail($up['error']);
-        $type = wp_check_filetype($up['file']);
-        if (empty($type['type'])) { @unlink($up['file']); scmcp_fail('This file type is not allowed by WordPress'); }
-        $id = scmcp_wp(wp_insert_attachment(['post_mime_type' => $type['type'], 'post_title' => scmcp_arg($a, 'title', preg_replace('/\.[^.]+$/', '', $name)), 'post_status' => 'inherit'], $up['file'], $pid, true));
-        wp_update_attachment_metadata($id, wp_generate_attachment_metadata($id, $up['file']));
-        if (!empty($a['alt'])) update_post_meta($id, '_wp_attachment_image_alt', sanitize_text_field($a['alt']));
-      } else scmcp_fail('Provide url or base64');
-      if (!empty($a['caption'])) wp_update_post(['ID' => $id, 'post_excerpt' => $a['caption']]);
-      if (!empty($a['url']) && scmcp_arg($a, 'title')) wp_update_post(['ID' => $id, 'post_title' => $a['title']]);
-      if ($pid && scmcp_bool($a, 'set_featured')) scmcp_set_featured($pid, $id);
-      elseif (scmcp_bool($a, 'set_featured')) scmcp_fail('set_featured needs post_id (the image was uploaded as media ' . $id . ').');
-      return scmcp_media_summary($id);
+      if ((scmcp_bool($a, 'set_featured') || !empty($a['insert'])) && !$pid) scmcp_fail('set_featured and insert need post_id.', 'post_id_required');
+      $meta = ['post_id' => $pid, 'filename' => (string)scmcp_arg($a, 'filename', ''), 'title' => (string)scmcp_arg($a, 'title', ''), 'alt' => (string)scmcp_arg($a, 'alt', ''), 'caption' => (string)scmcp_arg($a, 'caption', ''),
+        'description' => (string)scmcp_arg($a, 'description', ''), 'optimize' => scmcp_bool($a, 'optimize', true), 'allow_duplicate' => scmcp_bool($a, 'allow_duplicate'), 'images_only' => false];
+      $r = scmcp_ingest($src, $meta);
+      $out = $r['media'] + ['reused_existing' => $r['reused'], 'optimized' => $r['optimized'], 'source' => $r['source']];
+      if ($pid && scmcp_bool($a, 'set_featured')) { scmcp_set_featured($pid, $r['id']); $out['featured_of'] = $pid; }
+      if ($pid && !empty($a['insert'])) { scmcp_place_in_post($pid, $r['id'], (array)$a['insert'] + ['alt' => $meta['alt']]); $out['inserted_into'] = $pid; }
+      return $out;
     }]);
+
+  scmcp_tool(['name' => 'media_upload_link', 'title' => 'Get a one-time upload link', 'cap' => 'upload_files', 'mode' => 'write', 'module' => 'media',
+    'desc' => 'Creates a single-use upload URL (expires in 15 minutes) so an assistant that can run commands with internet access (Claude Code, Claude with network egress, agents, scripts) can send a file straight to this site: PUT the raw bytes, or POST multipart/form-data with field "file". Then call media_upload or publish_article with the returned upload_id. Send filename, mime_type, size and sha256 when known so the server can check the upload.',
+    'props' => ['filename' => ['type' => 'string'], 'mime_type' => ['type' => 'string'], 'size' => ['type' => 'integer', 'description' => 'Bytes'], 'sha256' => ['type' => 'string']],
+    'run' => function ($a) { return scmcp_upload_session_create($a); }]);
 
   scmcp_tool(['name' => 'media_update', 'title' => 'Edit media details', 'cap' => 'upload_files', 'mode' => 'write', 'req' => ['id'],
     'desc' => 'Update a media file\'s title, alt text, caption or description.',

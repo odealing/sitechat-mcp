@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Real-WordPress test site (SQLite, no MySQL needed). Needs PHP 8 with pdo_sqlite + gd, git, curl.
-# Usage: tests/real-wp/setup.sh [dir]   then: php tests/real-wp/media-test.php http://localhost:8080 "$(cat <dir>/key.txt)"
+# Usage: tests/real-wp/setup.sh [dir]   then: tests/real-wp/run.sh [dir]
 set -e
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 DIR="${1:-/tmp/sitechat-realwp}"; mkdir -p "$DIR"; cd "$DIR"
@@ -21,8 +21,16 @@ if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '/');
 require_once ABSPATH . 'wp-settings.php';
 CFG
 ln -sfn "$REPO/wordpress-plugin" wp/wp-content/plugins/sitechat-mcp
-mkdir -p wp/test-images
-php -r '$i=imagecreatetruecolor(1200,800);imagefill($i,0,0,imagecolorallocate($i,120,60,230));imagejpeg($i,"wp/test-images/hero.jpg",85);imagepng($i,"wp/test-images/logo.png");imagejpeg($i,"wp/test-images/noext");'
+mkdir -p wp/test-images wp/wp-content/mu-plugins
+php -r '$i=imagecreatetruecolor(1200,800);imagefill($i,0,0,imagecolorallocate($i,120,60,230));imagejpeg($i,"wp/test-images/hero.jpg",85);imagepng($i,"wp/test-images/logo.png");imagejpeg($i,"wp/test-images/noext");
+function photo($w,$h,$f,$seed){ mt_srand($seed); $i=imagecreatetruecolor($w,$h); for($y=0;$y<$h;$y++) for($x=0;$x<$w;$x++){ $n=mt_rand(-25,25); imagesetpixel($i,$x,$y,imagecolorallocate($i,max(0,min(255,(int)(120+100*sin($x/97)+$n))),max(0,min(255,(int)(110+90*cos($y/71)+$n))),max(0,min(255,(int)(140+60*sin(($x+$y)/53)+$n))))); } imagepng($i,$f); }
+photo(1024,1024,"wp/test-images/generated-image.png",1); photo(1024,768,"wp/test-images/generated-2.png",2); photo(3200,2400,"wp/test-images/big.png",3);
+$g=imagecreatetruecolor(800,600); imagefill($g,0,0,imagecolorallocate($g,200,80,40)); imagejpeg($g,"wp/test-images/photo3.jpg",90);
+file_put_contents("wp/test-images/evil.svg","<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>");'
+# Temporary signed download links, like ChatGPT file links: ?f=name&exp=unix&sig=hmac
+cp "$REPO/tests/real-wp/fixtures/signed.php" wp/test-images/signed.php
+# TEST SITE ONLY: a tool that runs out of memory, to test the fatal-error guard
+cp "$REPO/tests/real-wp/fixtures/sitechat-test-fatal.php" wp/wp-content/mu-plugins/
 cat > boot.php <<'PHP'
 <?php
 $_SERVER['HTTP_HOST'] = 'localhost:8080';
@@ -34,5 +42,5 @@ wp_set_current_user(1); activate_plugin('sitechat-mcp/sitechat-mcp.php');
 file_put_contents(__DIR__ . '/key.txt', scmcp_create_key('Tests', 1));
 PHP
 php boot.php
-(PHP_CLI_SERVER_WORKERS=6 php -S localhost:8080 -t wp > server.log 2>&1 &)
+(PHP_CLI_SERVER_WORKERS=6 nohup php -S localhost:8080 -t wp > server.log 2>&1 &)
 sleep 1; echo "Real WordPress at http://localhost:8080, key in $DIR/key.txt"

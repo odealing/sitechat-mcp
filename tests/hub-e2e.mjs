@@ -9,7 +9,7 @@ let pass = 0, fail = 0; const check = (n, c, info = '') => { c ? pass++ : fail++
 const init = (await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).result;
 check('hub initializes', init.serverInfo.name === 'sitechat-hub');
 p.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
-check('7 hub tools', (await call('tools/list')).result.tools.length === 7);
+check('8 hub tools', (await call('tools/list')).result.tools.length === 8);
 let r = await tool('sites_list', {}); check('empty list tells the AI to ask for a key', txt(r).includes('connection key'));
 r = await tool('site_connect', { connection_key: 'garbage' }); check('bad key rejected nicely', r.isError && txt(r).includes('sitechat_'));
 r = await tool('site_connect', { connection_key: 'Here is my key: sitechat_eyJ2IjoxLCJuYW1lIjoiVGVzdCBTaXRlIiwic2l0ZSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA5OS8iLCJ1cmwiOiJodHRwOi8vbG9jYWxob3N0OjgwOTkvd3AtanNvbi9zaXRlY2hhdC92MS9tY3AiLCJrZXkiOiJzY21rVEVTVHRlc3RURVNUdGVzdFRFU1R0ZXN0VEVTVHRlc3RURVNUdGVzdDEyMzQifQ thanks' }); check('connect with pasted key', !r.isError && JSON.parse(txt(r)).tools > 20, txt(r));

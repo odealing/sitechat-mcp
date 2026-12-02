@@ -28,6 +28,12 @@ add_action('admin_post_scmcp_save', function () {
     $s['rate_limit'] = max(0, min(10000, (int)($in['rate_limit'] ?? 120)));
     $s['notify_email'] = sanitize_email($in['notify_email'] ?? '');
     foreach (['notify_destructive', 'notify_new_app', 'notify_failed_auth'] as $k) $s[$k] = !empty($in[$k]);
+    $s['media_webp'] = !empty($in['media_webp']);
+    $s['media_quality'] = max(40, min(100, (int)($in['media_quality'] ?? 82)));
+    $s['media_max_dim'] = max(0, min(10000, (int)($in['media_max_dim'] ?? 2560)));
+    $s['media_max_mb'] = max(1, min(512, (int)($in['media_max_mb'] ?? 20)));
+    $s['media_base64_max_mb'] = max(1, min(50, (int)($in['media_base64_max_mb'] ?? 8)));
+    $s['upload_ttl'] = max(60, min(86400, (int)($in['upload_ttl'] ?? 15) * 60));
   }
   if ($tab === 'secret') {
     if (!empty($in['regenerate']) || empty($s['secret_key'])) $s['secret_key'] = wp_generate_password(48, false, false);
@@ -381,6 +387,15 @@ function scmcp_tab_controls($s) {
       <p><label><input type="checkbox" name="notify_new_app" value="1" <?php checked($s['notify_new_app']); ?>> A new app is approved with sign-in</label><br>
       <label><input type="checkbox" name="notify_destructive" value="1" <?php checked($s['notify_destructive']); ?>> The AI deletes, updates, installs or changes settings</label><br>
       <label><input type="checkbox" name="notify_failed_auth" value="1" <?php checked($s['notify_failed_auth']); ?>> Someone uses a wrong, revoked or paused key <small>(max 1/hour per IP)</small></label></p></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Media uploads</h2>
+    <p>Applies to images the AI uploads (media_upload, publish_article, upload links, ChatGPT files). Server upload limit: <b><?php echo esc_html(size_format(wp_max_upload_size())); ?></b> for form uploads; upload links using PUT are limited only by the size below. WebP support on this server: <b><?php echo (function_exists('wp_image_editor_supports') && wp_image_editor_supports(['mime_type' => 'image/webp'])) ? 'yes' : 'no (images are kept in their original format)'; ?></b>.</p>
+    <p><label><input type="checkbox" name="media_webp" value="1" <?php checked(!empty($s['media_webp'])); ?>> Convert JPEG/PNG to WebP when the file gets smaller</label></p>
+    <p><label>Quality <input type="number" name="media_quality" value="<?php echo (int)$s['media_quality']; ?>" min="40" max="100" style="width:70px"></label> &nbsp;
+       <label>Max width/height <input type="number" name="media_max_dim" value="<?php echo (int)$s['media_max_dim']; ?>" min="0" max="10000" style="width:90px"> px</label> <small>(0 = keep size)</small></p>
+    <p><label>Max file size <input type="number" name="media_max_mb" value="<?php echo (int)$s['media_max_mb']; ?>" min="1" max="512" style="width:70px"> MB</label> &nbsp;
+       <label>Max base64 size <input type="number" name="media_base64_max_mb" value="<?php echo (int)$s['media_base64_max_mb']; ?>" min="1" max="50" style="width:70px"> MB</label> &nbsp;
+       <label>Upload links expire after <input type="number" name="upload_ttl" value="<?php echo (int)round($s['upload_ttl'] / 60); ?>" min="1" max="1440" style="width:70px"> min</label></p>
   </div>
   <?php submit_button('Save controls'); ?>
   </form>

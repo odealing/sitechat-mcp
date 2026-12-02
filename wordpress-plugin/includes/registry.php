@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) exit;
 $GLOBALS['scmcp_tools'] = [];
 
 function scmcp_tool(array $t) {
-  $t += ['title' => '', 'props' => [], 'req' => [], 'mode' => 'read', 'cap' => 'read', 'gate' => null, 'when' => null, 'module' => null];
+  $t += ['title' => '', 'props' => [], 'req' => [], 'mode' => 'read', 'cap' => 'read', 'gate' => null, 'when' => null, 'module' => null, 'defs' => null, 'meta' => null];
   if (!$t['module']) $t['module'] = scmcp_module_for($t['name']);
   $GLOBALS['scmcp_tools'][$t['name']] = $t;
 }
@@ -121,6 +121,7 @@ function scmcp_tools_list() {
     }
     $schema = ['type' => 'object', 'properties' => $props ?: new stdClass()];
     if ($req) $schema['required'] = array_values(array_unique($req));
+    if (!empty($t['defs'])) $schema['$defs'] = $t['defs'];
     $out[] = [
       'name' => $t['name'],
       'title' => $t['title'] ?: ucfirst(str_replace('_', ' ', $t['name'])),
@@ -134,6 +135,7 @@ function scmcp_tools_list() {
         'openWorldHint' => false,
       ],
     ];
+    if (!empty($t['meta'])) $out[count($out) - 1]['_meta'] = $t['meta'];
   }
   return $out;
 }
@@ -156,6 +158,7 @@ function scmcp_call_tool($name, $args) {
   }
   $args['__confirmed'] = scmcp_bool($args, 'confirm');
   unset($args['confirm']);
+  $GLOBALS['scmcp_running_tool'] = $name;
   try {
     $res = call_user_func($t['run'], $args);
     scmcp_log($name, $args, true, '', $start);
@@ -163,8 +166,8 @@ function scmcp_call_tool($name, $args) {
     return scmcp_tool_result($res, false);
   } catch (SCMCP_Error $e) {
     $confirm = strpos($e->getMessage(), 'Confirmation required') === 0;
-    scmcp_log($name, $args, false, $e->getMessage(), $start, $confirm ? 'confirm' : 'error');
-    return scmcp_tool_result(['error' => $e->getMessage()], true);
+    scmcp_log($name, $args, false, $e->getMessage() . ($e->error_code ? ' [' . $e->error_code . ']' : ''), $start, $confirm ? 'confirm' : 'error');
+    return scmcp_tool_result($e->payload(), true);
   } catch (Throwable $e) {
     scmcp_log($name, $args, false, 'PHP error: ' . $e->getMessage(), $start);
     return scmcp_tool_result(['error' => 'The tool failed: ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'], true);
@@ -214,4 +217,25 @@ function scmcp_notify($event, $what, $details = []) {
   $body = "Site: " . home_url('/') . "\nTime (UTC): " . gmdate('Y-m-d H:i:s') . "\nConnection: " . ($GLOBALS['scmcp_client_name'] ?? '-') . "\nUser: " . (wp_get_current_user()->user_login ?? '-') . "\nIP: " . scmcp_ip() . "\n\n";
   $body .= ($event === 'destructive' ? "Tool: $what\nDetails: " . wp_json_encode(scmcp_shorten($details), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : (string)$what) . "\n\nSessions & activity: " . admin_url('options-general.php?page=sitechat-mcp&tab=sessions');
   wp_mail($to, $subj, $body);
+}
+
+/**
+ * If PHP dies with a fatal error while a tool runs (typically: memory exhausted on a huge image),
+ * WordPress would answer with an HTML/JSON 500 page and the AI only sees "internal error".
+ * During MCP requests we answer with a proper JSON-RPC tool error that says what happened.
+ */
+add_filter('wp_die_json_handler', function ($h) { return !empty($GLOBALS['scmcp_running_tool']) ? 'scmcp_fatal_json_handler' : $h; }, 99);
+add_filter('wp_die_handler', function ($h) { return !empty($GLOBALS['scmcp_running_tool']) ? 'scmcp_fatal_json_handler' : $h; }, 99);
+function scmcp_fatal_json_handler($message, $title = '', $args = []) {
+  $err = error_get_last();
+  $raw = $err ? $err['message'] : (is_wp_error($message) ? $message->get_error_message() : wp_strip_all_tags((string)$message));
+  $tool = $GLOBALS['scmcp_running_tool'];
+  $text = stripos($raw, 'Allowed memory size') !== false
+    ? 'The server ran out of memory while running ' . $tool . ' (PHP memory_limit ' . ini_get('memory_limit') . '). For images: use a smaller file (under ~4000 px), or ask the host to raise WP_MEMORY_LIMIT.'
+    : (stripos($raw, 'Maximum execution time') !== false ? 'The server stopped ' . $tool . ' because it took too long (max_execution_time ' . ini_get('max_execution_time') . 's). Try fewer or smaller items per call.' : 'The server hit a PHP error while running ' . $tool . ': ' . substr($raw, 0, 500));
+  if (function_exists('scmcp_log')) { try { scmcp_log($tool, [], false, $text, microtime(true), 'error'); } catch (Throwable $e) {} }
+  while (ob_get_level()) ob_end_clean();
+  if (!headers_sent()) { status_header(200); header('Content-Type: application/json; charset=utf-8'); }
+  echo wp_json_encode(['jsonrpc' => '2.0', 'id' => $GLOBALS['scmcp_rpc_id'] ?? null, 'result' => ['content' => [['type' => 'text', 'text' => wp_json_encode(['error' => $text, 'code' => 'server_fatal'])]], 'isError' => true]]);
+  exit;
 }

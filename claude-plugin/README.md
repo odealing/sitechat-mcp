@@ -13,7 +13,7 @@ Manage all your WordPress websites from Claude by chatting.
 ## What's included
 
 - **SiteChat hub (MCP server):** a small local connector (Node.js 18+, no extra packages) that stores your sites' keys in `~/.sitechat/sites.json` (readable only by you) and passes requests to the right site.
-  - Tools: `sites_list`, `site_connect`, `site_disconnect`, `site_tools`, `site_run`, `sites_run_all`.
+  - Tools: `sites_list`, `site_connect`, `site_disconnect`, `site_tools`, `site_run`, `sites_run_all`, `site_upload_file` (local files → media library over one-time upload links), `site_publish_article` (article + local images in one step).
   - Set `SITECHAT_CONFIG` to store the file somewhere else.
 - **Skills:**
   - connect-wordpress-site: adds sites and fixes connection problems.

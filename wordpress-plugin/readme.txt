@@ -4,7 +4,7 @@ Donate link: https://odealing.com/
 Plugin URI: https://odealing.com/
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 
 Connect ChatGPT or Claude to your WordPress site and manage it just by chatting. By ODealing (https://odealing.com/).
@@ -120,6 +120,17 @@ add_action('scmcp_register_tools', function () {
 });
 
 == Changelog ==
+
+= 1.3.0 =
+* AI images straight into WordPress: ChatGPT file params (developer-mode apps, incl. generated images), Custom GPT openaiFileIdRefs (new uploadImages action), one-time upload links (PUT or multipart) for Claude, agents and scripts, signed/temporary URLs, base64 with sha256 check. See docs/IMAGE-UPLOADS.md.
+* New publish_article tool: article + images + featured image + SEO + status in one call; stays draft if an image fails.
+* New media_upload_link tool. media_upload gains file, upload_id, media_id, filename, description, insert (placement in content), optimize and allow_duplicate (old arguments unchanged).
+* Automatic WebP conversion (when smaller) and resizing (2560 px), configurable in Controls → Media uploads.
+* Duplicate prevention by file hash and ChatGPT file id.
+* Validation by file contents (HTML/SVG/scripts refused, images fully decoded, size and megapixel limits).
+* Detailed errors with codes and hints; PHP fatal errors (e.g. out of memory) during a tool call are returned as a readable tool error instead of a generic internal error.
+* Local paths like /mnt/data/… are explained instead of failing.
+* SEO fields in publish_article never block publishing when no SEO plugin is active.
 
 = 1.2.1 =
 * Images in post content are now imported into the media library, attached to the post, linked (wp-image-ID, block id), and the first one becomes the featured image when there is none. Turn off per call with import_images=false.

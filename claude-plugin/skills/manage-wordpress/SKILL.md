@@ -33,19 +33,24 @@ Typical flow: `builder_get` → `builder_update` / `builder_add_section` / `buil
 
 ## Images (media library and posts)
 
-- **File on the user's computer** (a path, or a file they mention): `site_upload_file` with `path`, `alt`, plus `post_id` and `set_featured` to link it to a post. Use the returned `url` and `id`.
-- **Public image URL**: `media_upload` with `url`. It must be the image file itself (usually ending .jpg/.png/.webp), not the web page that shows it.
-- **Images inside a post**: put normal `<img src="…" alt="…">` tags (or image blocks) in `content`. `post_create` / `post_update` download outside images into the media library, attach them to the post, point the tags at the local copies, and use the first one as featured image if there is none. The response lists `images_imported` and `images_failed`; report failures to the user.
-- **Featured image**: `featured_image` (media id or image URL) on `post_create`/`post_update`, or `media_upload` with `post_id` + `set_featured`.
-- **Existing posts with images still on other websites**: `post_import_images`.
-- **Page builder pages**: `builder_add_section` image widgets (url or media_id) or `builder_update` (e.g. Elementor `{"image.url": …, "image.id": …}`).
-- Never invent image URLs or stock-photo links. If you have no real image, ask the user for one or leave the image out. An image the user pasted into the chat is not a file on the site: ask for its file path (Claude desktop) or a public URL.
-- Write useful alt text that describes the image.
+Never pass a local path (`/mnt/data/…`, `C:\…`, `~/…`) as a URL: the site cannot read the user's computer or a sandbox. Pick the route that matches where the image is:
+
+- **File on this computer** (a path, or an image the user saved): `site_upload_file` with `path`, `alt`, `filename` (SEO name), and optionally `post_id`, `set_featured`, `insert`. It uses a one-time upload link, so large files are fine.
+- **Whole article with local images in one step**: `site_publish_article` with `article` (title, content, status, categories, tags, excerpt, seo) and `images` (each `{path, key, alt, caption, featured}`); put `[[image:KEY]]` on its own line in the content where each image goes.
+- **Public or signed image URL**: `media_upload` with `url` (the image file itself, not the web page), or `images[].url` in `publish_article`.
+- **Image created with code in a sandbox that has internet access**: `media_upload_link` → upload with the returned `curl` → `media_upload` with `upload_id`.
+- **Existing media**: `media_id` (set alt, featured or insert).
+- Base64 only for very small files, always with `sha256`.
+- `publish_article` keeps the post as a draft if any image fails and says why; fix the image or pass `on_image_error: "skip"`.
+- Inside content, normal `<img>` tags to other sites are imported automatically by `post_create`, `post_update` and `publish_article`. `post_import_images` fixes older posts.
+- JPEG/PNG become WebP when smaller; the same file is never uploaded twice (`reused_existing`).
+- Never invent image URLs. If there is no real image, ask the user for one or leave it out. Write alt text that describes the image.
+- Page builder pages: use `builder_add_section` image widgets or `builder_update` with the media id/URL.
 
 ## Writing content
 
 - Create posts and pages as **drafts** unless the user says publish. Use block-editor HTML (paragraphs, headings, lists) in `content`.
-- Set categories and tags, an excerpt, and a featured image (see Images above).
+- Set categories and tags, an excerpt, and a featured image (see Images above). For a complete article with images, prefer `publish_article` (or `site_publish_article` for local files): one call, nothing half-published.
 - Set SEO fields in the same call with `seo` (or later with `seo_update`): SEO title (≤ 60 characters), meta description (140-160 characters), focus keyword.
 - Images need descriptive alt text (`media_update` or `media_bulk_alt`).
 

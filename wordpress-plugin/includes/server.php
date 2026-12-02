@@ -48,6 +48,7 @@ function scmcp_handle(WP_REST_Request $req) {
       continue;
     }
     $hasId = array_key_exists('id', $m);
+    $GLOBALS['scmcp_rpc_id'] = $m['id'] ?? null;
     $res = scmcp_dispatch($m['method'], $m['params'] ?? [], $session);
     if (!$hasId) continue; // notification: no response
     $responses[] = is_array($res) && isset($res['__error'])

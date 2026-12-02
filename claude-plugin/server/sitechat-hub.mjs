@@ -7,8 +7,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const CONFIG = process.env.SITECHAT_CONFIG || path.join(os.homedir(), '.sitechat', 'sites.json');
 const TIMEOUT_MS = Number(process.env.SITECHAT_TIMEOUT_MS || 180000);
 
@@ -90,6 +91,49 @@ async function siteTools(site, fresh = false) {
   return r.tools || [];
 }
 
+
+// ---------- local files → site ----------
+const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', pdf: 'application/pdf', mp4: 'video/mp4', mp3: 'audio/mpeg', svg: 'image/svg+xml' };
+function readLocal(raw) {
+  const file = path.resolve(String(raw).replace(/^~(?=$|\/|\\)/, os.homedir()));
+  let st;
+  try { st = fs.statSync(file); } catch { throw new Error(`file not found on this computer: ${file}`); }
+  if (!st.isFile()) throw new Error(`not a file: ${file}`);
+  const max = Number(process.env.SITECHAT_MAX_UPLOAD_MB || 100) * 1048576;
+  if (st.size > max) throw new Error(`file is ${(st.size / 1048576).toFixed(1)} MB; this computer's limit is ${max / 1048576} MB (SITECHAT_MAX_UPLOAD_MB)`);
+  const buf = fs.readFileSync(file);
+  const ext = path.extname(file).slice(1).toLowerCase();
+  return { file, buf, name: path.basename(file), mime: MIME[ext] || 'application/octet-stream', sha256: crypto.createHash('sha256').update(buf).digest('hex') };
+}
+async function toolJson(site, name, args) {
+  const r = await remote(site, 'tools/call', { name, arguments: args });
+  const text = (r.content || []).map((c) => c.text || '').join('\n');
+  let d; try { d = JSON.parse(text); } catch { d = { error: text }; }
+  if (r.isError) { const e = new Error(d.error ? d.error + (d.hint ? ' (' + d.hint + ')' : '') : text); e.code = d.code; throw e; }
+  return d;
+}
+/** Upload a local file: one-time upload link + PUT (preferred), base64 fallback for older sites. meta=null → only upload, return {upload_id}. */
+async function uploadLocal(site, raw, meta) {
+  const f = readLocal(raw);
+  let link;
+  try { link = await toolJson(site, 'media_upload_link', { filename: f.name, mime_type: f.mime, size: f.buf.length, sha256: f.sha256 }); }
+  catch (e) {
+    if (!/Unknown tool|not found|turned off|not allowed to use/i.test(e.message)) throw e;
+    if (meta === null) throw new Error('this site\'s SiteChat plugin is too old for upload links; update it to 1.3+');
+    if (f.buf.length > 6 * 1048576) throw new Error('this site\'s SiteChat plugin is older than 1.3 and only accepts small files; update the WordPress plugin');
+    return toolJson(site, 'media_upload', { ...meta, base64: f.buf.toString('base64'), filename: meta.filename || f.name, sha256: f.sha256 });
+  }
+  let res, body;
+  try {
+    res = await fetch(link.upload_url, { method: 'PUT', headers: { 'Content-Type': f.mime, 'User-Agent': 'SiteChat-Hub/' + VERSION }, body: f.buf, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    body = await res.text();
+  } catch (e) { throw new Error(`upload to ${site.name} failed: ${e.message}`); }
+  let j; try { j = JSON.parse(body); } catch { throw new Error(`upload to ${site.name} failed (HTTP ${res.status}); a firewall or upload limit may be blocking PUT requests to /wp-json/sitechat/v1/upload/. First bytes: ${body.slice(0, 150)}`); }
+  if (!res.ok || !j.ok) throw new Error(`upload refused (HTTP ${res.status}): ${j.error || body.slice(0, 200)}`);
+  if (meta === null) return { upload_id: link.upload_id, bytes: j.bytes };
+  return toolJson(site, 'media_upload', { ...meta, upload_id: link.upload_id, filename: meta.filename || f.name.replace(/\.[^.]+$/, '') });
+}
+
 // ---------- hub tools ----------
 const SITE = { type: 'string', description: 'Which site: its id, name or domain (from sites_list). Optional when only one site is connected.' };
 const TOOLS = [
@@ -124,10 +168,18 @@ const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   },
   {
-    name: 'site_upload_file', title: 'Upload a file from this computer',
-    description: 'Uploads image or document files from this computer into a site\'s media library (jpg, png, gif, webp, avif, svg, pdf, mp4, mp3…, up to 10 MB each). Optionally attach to a post (post_id) and make the first one its featured image (set_featured). Returns media ids and URLs to use in posts or page builders. Use this when the user has the image as a file; use media_upload via site_run when there is a public image URL.',
+    name: 'site_upload_file', title: 'Upload files from this computer',
+    description: 'Uploads image (or document) files from this computer into a site\'s media library. Files go straight to the site over a one-time upload link (no size games through the chat); JPEG/PNG are converted to WebP when smaller. Optional: filename (SEO name), alt, title, caption, description, attach to post_id, set_featured (first file), insert into the post (insert: {position: end|start|after_paragraph:N|after_heading:N|placeholder, placeholder: "[[image:x]]"}). Returns media ids and URLs.',
     inputSchema: { type: 'object', properties: { site: SITE, path: { type: 'string', description: 'File path, e.g. ~/Pictures/team.jpg' }, paths: { type: 'array', items: { type: 'string' }, description: 'Several files' },
-      alt: { type: 'string' }, title: { type: 'string' }, caption: { type: 'string' }, post_id: { type: 'integer' }, set_featured: { type: 'boolean' } } },
+      filename: { type: 'string' }, alt: { type: 'string' }, title: { type: 'string' }, caption: { type: 'string' }, description: { type: 'string' }, post_id: { type: 'integer' }, set_featured: { type: 'boolean' },
+      insert: { type: 'object', additionalProperties: true }, optimize: { type: 'boolean' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: 'site_publish_article', title: 'Publish an article with images from this computer',
+    description: 'One step: uploads local image files to the site and calls publish_article with them. Give the article fields (title, content, status, categories, tags, excerpt, seo, type, id to update…) in "article", and the images in "images": each {path, key, alt, caption, title, filename, featured, placement}. Put [[image:KEY]] on its own line in the content where each image goes. If an image fails the post stays a draft and the reason is reported.',
+    inputSchema: { type: 'object', properties: { site: SITE, article: { type: 'object', additionalProperties: true, description: 'publish_article arguments (title and content required)' },
+      images: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, url: { type: 'string' }, media_id: { type: 'integer' }, key: { type: 'string' }, alt: { type: 'string' }, caption: { type: 'string' }, title: { type: 'string' }, filename: { type: 'string' }, featured: { type: 'boolean' }, placement: { type: 'string' } }, additionalProperties: true } } }, required: ['article'] },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   },
   {
@@ -189,26 +241,44 @@ async function runTool(name, a = {}) {
       const s = findSite(a.site);
       const list = [...(a.paths || []), ...(a.path ? [a.path] : [])];
       if (!list.length) return fail('Give "path" (or "paths") of the file(s) to upload.');
-      const MAX = Number(process.env.SITECHAT_MAX_UPLOAD_MB || 10) * 1024 * 1024;
       const results = [];
       for (const [i, raw] of list.entries()) {
-        const file = path.resolve(String(raw).replace(/^~(?=$|\/|\\)/, os.homedir()));
         try {
-          const st = fs.statSync(file);
-          if (!st.isFile()) throw new Error('not a file');
-          if (st.size > MAX) throw new Error(`file is ${(st.size / 1048576).toFixed(1)} MB; the limit is ${MAX / 1048576} MB (many hosts also cap uploads). Resize or compress it first.`);
-          const args = { base64: fs.readFileSync(file).toString('base64'), filename: path.basename(file) };
-          for (const k of ['alt', 'title', 'caption']) if (a[k]) args[k] = a[k];
-          if (a.post_id) { args.post_id = a.post_id; if (a.set_featured && i === 0) args.set_featured = true; }
-          const r = await remote(s, 'tools/call', { name: 'media_upload', arguments: args });
-          const text = (r.content || []).map((c) => c.text || '').join('\n');
-          let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
-          results.push(r.isError ? { file, ok: false, error: parsed?.error || parsed } : { file, ok: true, media: parsed });
-        } catch (e) {
-          results.push({ file, ok: false, error: e.code === 'ENOENT' ? 'file not found on this computer' : e.message });
-        }
+          const meta = {};
+          for (const k of ['alt', 'title', 'caption', 'description', 'post_id', 'optimize']) if (a[k] !== undefined) meta[k] = a[k];
+          if (a.filename) meta.filename = list.length > 1 ? `${a.filename}-${i + 1}` : a.filename;
+          if (a.post_id && a.set_featured && i === 0) meta.set_featured = true;
+          if (a.post_id && a.insert) meta.insert = a.insert;
+          const media = await uploadLocal(s, raw, meta);
+          results.push({ file: raw, ok: true, media });
+        } catch (e) { results.push({ file: raw, ok: false, error: e.message }); }
       }
       return { content: [{ type: 'text', text: JSON.stringify({ site: s.id, uploaded: results.filter((x) => x.ok).length, results }, null, 2) }], isError: results.every((x) => !x.ok) };
+    }
+    case 'site_publish_article': {
+      const s = findSite(a.site);
+      const art = { ...(a.article || {}) };
+      if (!art.title || !art.content) return fail('article.title and article.content are required.');
+      const images = [];
+      const uploadErrors = [];
+      for (const [i, img] of (a.images || []).entries()) {
+        const { path: p, ...rest } = img;
+        if (p) {
+          try { const up = await uploadLocal(s, p, null); images.push({ ...rest, upload_id: up.upload_id }); }
+          catch (e) { uploadErrors.push({ image: img.key || String(i + 1), file: p, error: e.message }); }
+        } else images.push(rest);
+      }
+      if (images.length) art.images = [...(art.images || []), ...images];
+      const requested = art.status || 'draft';
+      if (uploadErrors.length && art.on_image_error !== 'skip' && requested !== 'draft') art.status = 'draft'; // never publish with missing images unless asked
+      const r = await remote(s, 'tools/call', { name: 'publish_article', arguments: art });
+      const text = (r.content || []).map((c) => c.text || '').join('\n');
+      let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
+      if (uploadErrors.length && parsed && typeof parsed === 'object') {
+        parsed.local_upload_errors = uploadErrors;
+        if (art.status !== requested) (parsed.warnings ||= []).push(`Kept as draft (requested: ${requested}) because ${uploadErrors.length} local image(s) could not be uploaded. Fix them or pass on_image_error: "skip".`);
+      }
+      return { content: [{ type: 'text', text: JSON.stringify(parsed, null, 2) }], isError: !!r.isError };
     }
     case 'sites_run_all': {
       const { sites } = load();
@@ -232,7 +302,7 @@ async function runTool(name, a = {}) {
 // ---------- MCP over stdio ----------
 const INSTRUCTIONS = `SiteChat Hub manages one or more WordPress sites.
 - Call sites_list first. If no sites are connected, ask the user for a connection key (WordPress admin → Settings → SiteChat MCP → Connection keys → Create key → "Copy connection key") and call site_connect.
-- To work on a site: site_tools (find the tool and its arguments) → site_run. For the same job on several sites use sites_run_all.\n- Images: files on this computer → site_upload_file. Public image URLs → site_run media_upload, or put <img> tags in post content (post_create/post_update import them into the media library automatically). Never invent image URLs.
+- To work on a site: site_tools (find the tool and its arguments) → site_run. For the same job on several sites use sites_run_all.\n- Images: files on this computer → site_upload_file (or site_publish_article to publish an article with local images in one step). Public image URLs → site_run media_upload, or put <img> tags in post content (post_create/post_update import them into the media library automatically). Never invent image URLs.
 - Never send confirm=true until the user has clearly agreed to that exact destructive action (deleting, updates, installs, settings, bulk replace, user changes).
 - Never print connection keys back to the user.`;
 

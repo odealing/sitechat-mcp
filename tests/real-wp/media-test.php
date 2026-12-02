@@ -16,7 +16,7 @@ $img = "$site/test-images"; $run = mt_rand();
 
 echo "Uploading\n";
 [$e, $d] = call('media_upload', ['url' => "$img/hero.jpg?v=" . mt_rand(), 'alt' => 'Hero']);
-check('upload by URL', !$e && $d['mime'] === 'image/jpeg' && $d['alt'] === 'Hero', $d);
+check('upload by URL (JPEG kept or converted to WebP)', !$e && in_array($d['mime'], ['image/jpeg', 'image/webp'], true) && $d['alt'] === 'Hero', $d);
 $first = $d['id'] ?? 0;
 [$e, $d] = call('media_upload', ['url' => "$img/hero.jpg?v=same$run"]); [$e2, $d2] = call('media_upload', ['url' => "$img/hero.jpg?v=same$run"]);
 check('same URL twice reuses the media item (no duplicates)', !$e && !$e2 && $d['id'] === $d2['id'], [$d['id'] ?? null, $d2['id'] ?? null]);

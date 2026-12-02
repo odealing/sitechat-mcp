@@ -7,3 +7,6 @@ foreach (['scmcp_settings', 'scmcp_db_version', 'scmcp_maintenance', 'scmcp_redi
 wp_clear_scheduled_hook('scmcp_daily');
 delete_post_meta_by_key('_scmcp_builder_backups');
 $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE 'scmcp\_styles\_undo\_%'");
+
+$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}scmcp_uploads");
+$up = wp_upload_dir(null, false); if (is_dir($up['basedir'] . '/sitechat-tmp')) { foreach (glob($up['basedir'] . '/sitechat-tmp/{,.}*', GLOB_BRACE) as $f) if (is_file($f)) @unlink($f); @rmdir($up['basedir'] . '/sitechat-tmp'); }

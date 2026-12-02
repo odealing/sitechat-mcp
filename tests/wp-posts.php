@@ -61,3 +61,6 @@ function serialize_block($b) {
 }
 function serialize_blocks($bs) { return implode('', array_map('serialize_block', $bs)); }
 function esc_sql($s) { return is_array($s) ? array_map("esc_sql", $s) : addslashes($s); }
+function size_format($b) { return round($b / 1048576, 1) . ' MB'; }
+function wp_max_upload_size() { return 8 * 1048576; }
+function wp_image_editor_supports($a = []) { return true; }

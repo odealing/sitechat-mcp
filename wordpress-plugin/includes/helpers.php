@@ -11,8 +11,13 @@ add_action('add_option_scmcp_settings', function () { unset($GLOBALS['scmcp_sett
 function scmcp_setting($k, $d = null) { $s = scmcp_settings(); return array_key_exists($k, $s) ? $s[$k] : $d; }
 
 /** Error returned by a tool. The message is shown to the AI, so make it actionable. */
-class SCMCP_Error extends Exception {}
-function scmcp_fail($msg) { throw new SCMCP_Error($msg); }
+/** Tool error with an optional machine-readable code, a hint for the AI, and details. */
+class SCMCP_Error extends Exception {
+  public $error_code = ''; public $hint = ''; public $details = null;
+  public function __construct($msg, $code = '', $hint = '', $details = null) { parent::__construct($msg); $this->error_code = $code; $this->hint = $hint; $this->details = $details; }
+  public function payload() { return array_filter(['error' => $this->getMessage(), 'code' => $this->error_code, 'hint' => $this->hint, 'details' => $this->details], function ($v) { return $v !== '' && $v !== null; }); }
+}
+function scmcp_fail($msg, $code = '', $hint = '', $details = null) { throw new SCMCP_Error($msg, $code, $hint, $details); }
 function scmcp_wp($r) { if (is_wp_error($r)) scmcp_fail($r->get_error_message()); return $r; }
 
 function scmcp_ip() {

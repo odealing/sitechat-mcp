@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SiteChat MCP — Manage WordPress from ChatGPT & Claude
  * Description:       Turns your WordPress site into a secure MCP server. Connect ChatGPT or Claude and manage posts, pages, page builders (Elementor, WPBakery, Divi, Beaver Builder, Bricks, Oxygen, Avada), media, plugins, themes, SEO (Yoast, Rank Math, AIOSEO, SEOPress), cache (WP Rocket, LiteSpeed, W3 Total Cache and more), Jetpack, WooCommerce, users, settings and anything with a REST API, just by chatting.
- * Version:           1.2.1
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Plugin URI:        https://odealing.com/
@@ -14,7 +14,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('SCMCP_VERSION', '1.2.1');
+define('SCMCP_VERSION', '1.3.0');
 define('SCMCP_FILE', __FILE__);
 define('SCMCP_DIR', plugin_dir_path(__FILE__));
 define('SCMCP_URL', plugin_dir_url(__FILE__));
@@ -31,6 +31,7 @@ require_once SCMCP_DIR . 'includes/sessions.php';
 require_once SCMCP_DIR . 'includes/features.php';
 require_once SCMCP_DIR . 'includes/builders-core.php';
 require_once SCMCP_DIR . 'includes/media-import.php';
+require_once SCMCP_DIR . 'includes/uploads.php';
 foreach (glob(SCMCP_DIR . 'includes/tools/*.php') as $f) require_once $f;
 if (is_admin()) require_once SCMCP_DIR . 'admin/settings.php';
 
@@ -81,6 +82,26 @@ function scmcp_activate() {
     KEY ts (ts),
     KEY client_id (client_id)
   ) $c;");
+  dbDelta("CREATE TABLE {$wpdb->prefix}scmcp_uploads (
+    id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+    upload_id varchar(32) NOT NULL,
+    token_hash char(64) NOT NULL,
+    user_id bigint(20) unsigned NOT NULL,
+    client_id varchar(64) DEFAULT '' NOT NULL,
+    filename varchar(190) DEFAULT '' NOT NULL,
+    mime varchar(100) DEFAULT '' NOT NULL,
+    expected_size bigint(20) unsigned DEFAULT 0 NOT NULL,
+    sha256 varchar(64) DEFAULT '' NOT NULL,
+    status varchar(16) DEFAULT 'pending' NOT NULL,
+    path varchar(255) DEFAULT '' NOT NULL,
+    size bigint(20) unsigned DEFAULT 0 NOT NULL,
+    created datetime NOT NULL,
+    expires bigint(20) unsigned NOT NULL,
+    PRIMARY KEY  (id),
+    UNIQUE KEY upload_id (upload_id),
+    UNIQUE KEY token_hash (token_hash),
+    KEY user_status (user_id,status)
+  ) $c;");
   $s = get_option('scmcp_settings');
   if (!is_array($s)) update_option('scmcp_settings', scmcp_default_settings(), false);
   if (!wp_next_scheduled('scmcp_daily')) wp_schedule_event(time() + 3600, 'daily', 'scmcp_daily');
@@ -121,6 +142,12 @@ function scmcp_default_settings() {
     'notify_destructive' => false, // email when the AI deletes/updates/changes settings
     'notify_new_app'  => true,     // email when a new app is approved
     'notify_failed_auth' => false, // email on rejected keys/tokens (max 1/hour per IP)
+    'media_webp'      => true,     // convert uploaded JPEG/PNG to WebP when smaller
+    'media_quality'   => 82,       // WebP/JPEG quality
+    'media_max_dim'   => 2560,     // longest side in px (0 = keep)
+    'media_max_mb'    => 20,       // max upload size
+    'media_base64_max_mb' => 8,    // max decoded size for base64 uploads
+    'upload_ttl'      => 900,      // upload link lifetime in seconds
   ];
 }
 
@@ -129,6 +156,7 @@ add_action('scmcp_daily', function () {
   $days = max(1, (int)scmcp_setting('log_days', 90));
   $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}scmcp_log WHERE ts < %s", gmdate('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS)));
   $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}scmcp_tokens WHERE expires < %d", time() - DAY_IN_SECONDS));
+  if (function_exists('scmcp_upload_cleanup')) scmcp_upload_cleanup();
 });
 
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($l) {
