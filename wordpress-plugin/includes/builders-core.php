@@ -481,8 +481,9 @@ function scmcp_b_spec_norm(array $w) {
   if (!in_array($t, ['heading', 'text', 'image', 'button', 'html', 'spacer', 'divider', 'video', 'shortcode'], true)) scmcp_fail("Unknown widget type \"$t\". Use heading, text, image, button, html, spacer, divider, video or shortcode.");
   $w['type'] = $t;
   if ($t === 'image') {
-    if (empty($w['media_id']) && !empty($w['url']) && apply_filters('scmcp_sideload_builder_images', true) && strpos($w['url'], home_url()) !== 0) {
-      $w['media_id'] = scmcp_sideload($w['url'], 0, '', (string)($w['alt'] ?? ''));
+    // Import into the media library unless it is already there (scmcp_sideload reuses existing items)
+    if (empty($w['media_id']) && !empty($w['url']) && apply_filters('scmcp_sideload_builder_images', true)) {
+      $w['media_id'] = scmcp_sideload($w['url'], (int)($GLOBALS['scmcp_builder_post'] ?? 0), '', (string)($w['alt'] ?? ''));
     }
     if (!empty($w['media_id'])) { $w['media_id'] = (int)$w['media_id']; $w['url'] = wp_get_attachment_url($w['media_id']) ?: ($w['url'] ?? ''); }
   }
@@ -595,7 +596,7 @@ function scmcp_b_build_section($builder, array $widgets) {
         switch ($w['type']) {
           case 'heading': $o .= '<!-- wp:heading' . ($w['level'] !== 2 ? ' {"level":' . $w['level'] . '}' : '') . ' --><h' . $w['level'] . ' class="wp-block-heading">' . esc_html($w['text'] ?? '') . '</h' . $w['level'] . '><!-- /wp:heading -->'; break;
           case 'text': $html = (string)($w['html'] ?? $w['text'] ?? ''); $o .= preg_match('/^\s*<(p|ul|ol|h\d|div|table|blockquote)/i', $html) ? '<!-- wp:html -->' . $html . '<!-- /wp:html -->' : '<!-- wp:paragraph --><p>' . $html . '</p><!-- /wp:paragraph -->'; break;
-          case 'image': $o .= '<!-- wp:image' . (!empty($w['media_id']) ? ' {"id":' . (int)$w['media_id'] . ',"sizeSlug":"large"}' : '') . ' --><figure class="wp-block-image size-large"><img src="' . esc_url($w['url'] ?? '') . '" alt="' . $e($w['alt'] ?? '') . '"' . (!empty($w['media_id']) ? ' class="wp-image-' . (int)$w['media_id'] . '"' : '') . '/></figure><!-- /wp:image -->'; break;
+          case 'image': $o .= '<!-- wp:image' . (!empty($w['media_id']) ? ' {"id":' . (int)$w['media_id'] . ',"sizeSlug":"large"}' : '') . ' --><figure class="wp-block-image size-large"><img src="' . esc_url(!empty($w['media_id']) ? (wp_get_attachment_image_url($w['media_id'], 'large') ?: $w['url']) : ($w['url'] ?? '')) . '" alt="' . $e($w['alt'] ?? '') . '"' . (!empty($w['media_id']) ? ' class="wp-image-' . (int)$w['media_id'] . '"' : '') . '/></figure><!-- /wp:image -->'; break;
           case 'button': $o .= '<!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="' . esc_url($w['url'] ?? '#') . '">' . esc_html($w['text'] ?? 'Learn more') . '</a></div><!-- /wp:button --></div><!-- /wp:buttons -->'; break;
           case 'html': $o .= '<!-- wp:html -->' . ($w['html'] ?? '') . '<!-- /wp:html -->'; break;
           case 'spacer': $o .= '<!-- wp:spacer {"height":"' . $w['height'] . 'px"} --><div style="height:' . $w['height'] . 'px" aria-hidden="true" class="wp-block-spacer"></div><!-- /wp:spacer -->'; break;

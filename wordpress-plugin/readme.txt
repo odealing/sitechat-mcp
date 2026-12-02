@@ -4,7 +4,7 @@ Donate link: https://odealing.com/
 Plugin URI: https://odealing.com/
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 
 Connect ChatGPT or Claude to your WordPress site and manage it just by chatting. By ODealing (https://odealing.com/).
@@ -118,3 +118,17 @@ add_action('scmcp_register_tools', function () {
     'run' => function ($args) { return ['hello' => $args['id']]; },
   ]);
 });
+
+== Changelog ==
+
+= 1.2.1 =
+* Images in post content are now imported into the media library, attached to the post, linked (wp-image-ID, block id), and the first one becomes the featured image when there is none. Turn off per call with import_images=false.
+* New tool post_import_images to fix existing posts whose images still point at other websites.
+* Image downloads behave like a browser (fewer "403 Forbidden" from image hosts) and give clear errors: image not found, host refused, web page instead of image, file type not allowed.
+* The same image URL is never imported twice; images already in the media library are reused.
+* Featured image errors are reported instead of failing silently; uploading to a missing post is refused.
+* Page builder image widgets are imported and attached to the page.
+* Fixed a PHP warning in site_info when the WordPress.org update check fails.
+
+= 1.2.0 =
+* Page builders, Controls, Sessions and Activity.

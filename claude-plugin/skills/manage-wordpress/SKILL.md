@@ -31,10 +31,21 @@ If `site_info`, `builder_status` or the post shows a page builder (Elementor, WP
 
 Typical flow: `builder_get` → `builder_update` / `builder_add_section` / `builder_element` → `cache_purge` → `page_check`.
 
+## Images (media library and posts)
+
+- **File on the user's computer** (a path, or a file they mention): `site_upload_file` with `path`, `alt`, plus `post_id` and `set_featured` to link it to a post. Use the returned `url` and `id`.
+- **Public image URL**: `media_upload` with `url`. It must be the image file itself (usually ending .jpg/.png/.webp), not the web page that shows it.
+- **Images inside a post**: put normal `<img src="…" alt="…">` tags (or image blocks) in `content`. `post_create` / `post_update` download outside images into the media library, attach them to the post, point the tags at the local copies, and use the first one as featured image if there is none. The response lists `images_imported` and `images_failed`; report failures to the user.
+- **Featured image**: `featured_image` (media id or image URL) on `post_create`/`post_update`, or `media_upload` with `post_id` + `set_featured`.
+- **Existing posts with images still on other websites**: `post_import_images`.
+- **Page builder pages**: `builder_add_section` image widgets (url or media_id) or `builder_update` (e.g. Elementor `{"image.url": …, "image.id": …}`).
+- Never invent image URLs or stock-photo links. If you have no real image, ask the user for one or leave the image out. An image the user pasted into the chat is not a file on the site: ask for its file path (Claude desktop) or a public URL.
+- Write useful alt text that describes the image.
+
 ## Writing content
 
 - Create posts and pages as **drafts** unless the user says publish. Use block-editor HTML (paragraphs, headings, lists) in `content`.
-- Set categories and tags, an excerpt, and a featured image (`featured_image` takes a media id or an image URL to download).
+- Set categories and tags, an excerpt, and a featured image (see Images above).
 - Set SEO fields in the same call with `seo` (or later with `seo_update`): SEO title (≤ 60 characters), meta description (140-160 characters), focus keyword.
 - Images need descriptive alt text (`media_update` or `media_bulk_alt`).
 

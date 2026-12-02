@@ -18,27 +18,32 @@ add_action('scmcp_register_tools', function () {
     }]);
 
   scmcp_tool(['name' => 'media_upload', 'title' => 'Upload media', 'cap' => 'upload_files', 'mode' => 'write',
-    'desc' => 'Add a file to the media library from a public URL (url) or base64 data (base64 + filename). Optionally set title, alt text, caption and attach to a post or make it the post\'s featured image.',
+    'desc' => 'Add an image or file to the media library from a direct public URL (url; must be the image file itself, not a web page) or base64 data (base64 + filename). Optionally set title, alt text, caption, attach it to a post (post_id) and make it that post\'s featured image (set_featured). The same URL is not imported twice. To put the image inside the post text, use the returned url in an <img> tag (or let post_create/post_update import images automatically).',
     'props' => ['url' => ['type' => 'string'], 'base64' => ['type' => 'string', 'description' => 'File contents, base64 (max ~15 MB)'], 'filename' => ['type' => 'string'],
                 'title' => ['type' => 'string'], 'alt' => ['type' => 'string'], 'caption' => ['type' => 'string'], 'post_id' => ['type' => 'integer'], 'set_featured' => ['type' => 'boolean']],
     'run' => function ($a) {
       scmcp_admin_includes();
       $pid = scmcp_int($a, 'post_id');
+      if ($pid && !get_post($pid)) scmcp_fail("Post $pid not found.");
+      if ($pid && !current_user_can('edit_post', $pid)) scmcp_fail("Not allowed to edit post $pid.");
       if (!empty($a['url'])) $id = scmcp_sideload($a['url'], $pid, scmcp_arg($a, 'title', ''), scmcp_arg($a, 'alt', ''));
       elseif (!empty($a['base64'])) {
         $name = sanitize_file_name(scmcp_arg($a, 'filename', 'upload.bin'));
-        $data = base64_decode(preg_replace('#^data:[^;]+;base64,#', '', $a['base64']), true);
-        if ($data === false) scmcp_fail('base64 is not valid');
+        $data = base64_decode(preg_replace('#\s+#', '', preg_replace('#^data:[^;]+;base64,#', '', $a['base64'])), true);
+        if ($data === false || $data === '') scmcp_fail('base64 is not valid');
+        if (!pathinfo($name, PATHINFO_EXTENSION) && ($fi = function_exists('finfo_open') ? finfo_buffer(finfo_open(FILEINFO_MIME_TYPE), $data) : '') && ($e = scmcp_ext_for_mime($fi))) $name .= '.' . $e;
         $up = wp_upload_bits($name, null, $data);
         if (!empty($up['error'])) scmcp_fail($up['error']);
         $type = wp_check_filetype($up['file']);
         if (empty($type['type'])) { @unlink($up['file']); scmcp_fail('This file type is not allowed by WordPress'); }
-        $id = wp_insert_attachment(['post_mime_type' => $type['type'], 'post_title' => scmcp_arg($a, 'title', preg_replace('/\.[^.]+$/', '', $name)), 'post_status' => 'inherit'], $up['file'], $pid);
+        $id = scmcp_wp(wp_insert_attachment(['post_mime_type' => $type['type'], 'post_title' => scmcp_arg($a, 'title', preg_replace('/\.[^.]+$/', '', $name)), 'post_status' => 'inherit'], $up['file'], $pid, true));
         wp_update_attachment_metadata($id, wp_generate_attachment_metadata($id, $up['file']));
         if (!empty($a['alt'])) update_post_meta($id, '_wp_attachment_image_alt', sanitize_text_field($a['alt']));
       } else scmcp_fail('Provide url or base64');
       if (!empty($a['caption'])) wp_update_post(['ID' => $id, 'post_excerpt' => $a['caption']]);
-      if ($pid && scmcp_bool($a, 'set_featured')) set_post_thumbnail($pid, $id);
+      if (!empty($a['url']) && scmcp_arg($a, 'title')) wp_update_post(['ID' => $id, 'post_title' => $a['title']]);
+      if ($pid && scmcp_bool($a, 'set_featured')) scmcp_set_featured($pid, $id);
+      elseif (scmcp_bool($a, 'set_featured')) scmcp_fail('set_featured needs post_id (the image was uploaded as media ' . $id . ').');
       return scmcp_media_summary($id);
     }]);
 

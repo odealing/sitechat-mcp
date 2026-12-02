@@ -12,7 +12,9 @@ $scmcp_post_fields = [
   'parent' => ['type' => 'integer', 'description' => 'Parent page ID'],
   'categories' => ['type' => 'array', 'items' => ['type' => ['string', 'integer']], 'description' => 'Category names or IDs (missing names are created)'],
   'tags' => ['type' => 'array', 'items' => ['type' => ['string', 'integer']], 'description' => 'Tag names or IDs'],
-  'featured_image' => ['type' => ['integer', 'string'], 'description' => 'Media ID, or an image URL to download and set'],
+  'featured_image' => ['type' => ['integer', 'string'], 'description' => 'Featured image: a media ID, or a direct image URL (downloaded into the media library)'],
+  'import_images' => ['type' => 'boolean', 'description' => 'Default true: images in content that are not in the media library yet are downloaded into it, attached to this post, and the <img> tags are pointed at the local copies'],
+  'featured_from_content' => ['type' => 'boolean', 'description' => 'Default true: if the post has no featured image, use the first image in the content'],
   'template' => ['type' => 'string', 'description' => 'Page template file name'],
   'menu_order' => ['type' => 'integer'],
   'comment_status' => ['type' => 'string', 'enum' => ['open', 'closed']],
@@ -44,14 +46,29 @@ function scmcp_apply_post_fields($id, array $a, $creating) {
   if (array_key_exists('categories', $a) && is_object_in_taxonomy($type, 'category')) wp_set_post_categories($id, scmcp_resolve_terms('category', $a['categories']));
   if (array_key_exists('tags', $a) && is_object_in_taxonomy($type, 'post_tag')) wp_set_post_terms($id, scmcp_resolve_terms('post_tag', $a['tags']), 'post_tag');
   if (!empty($a['featured_image'])) {
-    $mid = is_numeric($a['featured_image']) ? (int)$a['featured_image'] : scmcp_sideload($a['featured_image'], $id, $a['title'] ?? '', $a['title'] ?? '');
-    set_post_thumbnail($id, $mid);
+    $mid = is_numeric($a['featured_image']) ? (int)$a['featured_image'] : scmcp_sideload($a['featured_image'], $id, $a['title'] ?? get_the_title($id), $a['title'] ?? get_the_title($id));
+    scmcp_set_featured($id, $mid);
+  }
+  $GLOBALS['scmcp_image_report'] = null;
+  if (array_key_exists('content', $a) && scmcp_bool($a, 'import_images', true)) {
+    $GLOBALS['scmcp_image_report'] = scmcp_import_post_images($id, scmcp_bool($a, 'featured_from_content', true));
   }
   if (!empty($a['template'])) update_post_meta($id, '_wp_page_template', sanitize_text_field($a['template']));
   if (array_key_exists('sticky', $a)) scmcp_bool($a, 'sticky') ? stick_post($id) : unstick_post($id);
   if (!empty($a['meta']) && is_array($a['meta'])) foreach ($a['meta'] as $k => $v) update_post_meta($id, sanitize_key($k), wp_slash($v));
   if (!empty($a['seo']) && is_array($a['seo']) && function_exists('scmcp_seo_set')) scmcp_seo_set($id, $a['seo']);
   return $id;
+}
+
+/** Image results for the tool response (only when something happened). */
+function scmcp_image_report($id) {
+  $r = $GLOBALS['scmcp_image_report'] ?? null;
+  $out = [];
+  if ($r && $r['imported']) $out['images_imported'] = $r['imported'];
+  if ($r && $r['failed']) $out['images_failed'] = $r['failed'];
+  $t = get_post_thumbnail_id($id);
+  $out['featured_image'] = $t ? ['id' => (int)$t, 'url' => wp_get_attachment_url($t)] : null;
+  return $out;
 }
 
 function scmcp_check_post_cap($id, $cap = 'edit_post') {
@@ -116,7 +133,7 @@ add_action('scmcp_register_tools', function () {
     'run' => function ($a) {
       if (($a['status'] ?? '') === 'publish' && !current_user_can('publish_posts')) scmcp_fail('Not allowed to publish');
       $id = scmcp_apply_post_fields(0, $a, true);
-      return ['created' => scmcp_post_summary($id), 'edit_link' => get_edit_post_link($id, 'raw'), 'preview_link' => get_preview_post_link($id)];
+      return ['created' => scmcp_post_summary($id), 'edit_link' => get_edit_post_link($id, 'raw'), 'preview_link' => get_preview_post_link($id)] + scmcp_image_report($id);
     }]);
 
   scmcp_tool(['name' => 'post_update', 'title' => 'Update a post/page', 'cap' => 'edit_posts', 'mode' => 'write', 'req' => ['id'],
@@ -125,7 +142,18 @@ add_action('scmcp_register_tools', function () {
     'run' => function ($a) {
       $p = scmcp_check_post_cap((int)$a['id']);
       scmcp_apply_post_fields($p->ID, $a, false);
-      return ['updated' => scmcp_post_summary($p->ID)];
+      return ['updated' => scmcp_post_summary($p->ID)] + scmcp_image_report($p->ID);
+    }]);
+
+  scmcp_tool(['name' => 'post_import_images', 'title' => 'Import a post\'s images into the media library', 'cap' => 'edit_posts', 'mode' => 'write', 'req' => ['id'],
+    'desc' => 'Fixes a post or page whose images still point at other websites: downloads every image in its content into the media library, attaches them to the post, rewrites the image tags to the local copies, and (unless featured=false) sets the first image as featured image when it has none. Use on posts created before, or pasted from elsewhere. For page builder layouts use builder tools.',
+    'props' => ['id' => ['type' => 'integer'], 'featured' => ['type' => 'boolean', 'description' => 'Default true']],
+    'run' => function ($a) {
+      $p = scmcp_check_post_cap((int)$a['id']);
+      $r = scmcp_import_post_images($p->ID, scmcp_bool($a, 'featured', true));
+      $t = get_post_thumbnail_id($p->ID);
+      return ['id' => $p->ID, 'title' => get_the_title($p), 'imported' => $r['imported'], 'failed' => $r['failed'], 'featured_image' => $t ? ['id' => (int)$t, 'url' => wp_get_attachment_url($t)] : null,
+        'note' => $r['imported'] || $r['failed'] ? '' : 'No outside images found in the content.'];
     }]);
 
   scmcp_tool(['name' => 'post_delete', 'title' => 'Trash or delete a post/page', 'cap' => 'delete_posts', 'mode' => 'danger', 'gate' => 'allow_delete', 'req' => ['id'],

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const CONFIG = process.env.SITECHAT_CONFIG || path.join(os.homedir(), '.sitechat', 'sites.json');
 const TIMEOUT_MS = Number(process.env.SITECHAT_TIMEOUT_MS || 180000);
 
@@ -124,6 +124,13 @@ const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   },
   {
+    name: 'site_upload_file', title: 'Upload a file from this computer',
+    description: 'Uploads image or document files from this computer into a site\'s media library (jpg, png, gif, webp, avif, svg, pdf, mp4, mp3…, up to 10 MB each). Optionally attach to a post (post_id) and make the first one its featured image (set_featured). Returns media ids and URLs to use in posts or page builders. Use this when the user has the image as a file; use media_upload via site_run when there is a public image URL.',
+    inputSchema: { type: 'object', properties: { site: SITE, path: { type: 'string', description: 'File path, e.g. ~/Pictures/team.jpg' }, paths: { type: 'array', items: { type: 'string' }, description: 'Several files' },
+      alt: { type: 'string' }, title: { type: 'string' }, caption: { type: 'string' }, post_id: { type: 'integer' }, set_featured: { type: 'boolean' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
     name: 'sites_run_all', title: 'Run a tool on many sites at once',
     description: 'Runs the same tool on several (default: all) connected sites in parallel and returns each result — e.g. check plugin updates, purge cache, site health or SEO audit on every site. Destructive tools still need arguments.confirm=true after the user agreed.',
     inputSchema: { type: 'object', properties: { tool: { type: 'string' }, arguments: { type: 'object', additionalProperties: true }, sites: { type: 'array', items: { type: 'string' }, description: 'Optional list of site ids/names; default all' } }, required: ['tool'] },
@@ -178,6 +185,31 @@ async function runTool(name, a = {}) {
       const content = Array.isArray(r.content) ? r.content : [{ type: 'text', text: JSON.stringify(r) }];
       return { content: [{ type: 'text', text: `[${s.name} · ${a.tool}]` }, ...content], isError: !!r.isError };
     }
+    case 'site_upload_file': {
+      const s = findSite(a.site);
+      const list = [...(a.paths || []), ...(a.path ? [a.path] : [])];
+      if (!list.length) return fail('Give "path" (or "paths") of the file(s) to upload.');
+      const MAX = Number(process.env.SITECHAT_MAX_UPLOAD_MB || 10) * 1024 * 1024;
+      const results = [];
+      for (const [i, raw] of list.entries()) {
+        const file = path.resolve(String(raw).replace(/^~(?=$|\/|\\)/, os.homedir()));
+        try {
+          const st = fs.statSync(file);
+          if (!st.isFile()) throw new Error('not a file');
+          if (st.size > MAX) throw new Error(`file is ${(st.size / 1048576).toFixed(1)} MB; the limit is ${MAX / 1048576} MB (many hosts also cap uploads). Resize or compress it first.`);
+          const args = { base64: fs.readFileSync(file).toString('base64'), filename: path.basename(file) };
+          for (const k of ['alt', 'title', 'caption']) if (a[k]) args[k] = a[k];
+          if (a.post_id) { args.post_id = a.post_id; if (a.set_featured && i === 0) args.set_featured = true; }
+          const r = await remote(s, 'tools/call', { name: 'media_upload', arguments: args });
+          const text = (r.content || []).map((c) => c.text || '').join('\n');
+          let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
+          results.push(r.isError ? { file, ok: false, error: parsed?.error || parsed } : { file, ok: true, media: parsed });
+        } catch (e) {
+          results.push({ file, ok: false, error: e.code === 'ENOENT' ? 'file not found on this computer' : e.message });
+        }
+      }
+      return { content: [{ type: 'text', text: JSON.stringify({ site: s.id, uploaded: results.filter((x) => x.ok).length, results }, null, 2) }], isError: results.every((x) => !x.ok) };
+    }
     case 'sites_run_all': {
       const { sites } = load();
       const chosen = a.sites?.length ? a.sites.map(findSite) : sites;
@@ -200,7 +232,7 @@ async function runTool(name, a = {}) {
 // ---------- MCP over stdio ----------
 const INSTRUCTIONS = `SiteChat Hub manages one or more WordPress sites.
 - Call sites_list first. If no sites are connected, ask the user for a connection key (WordPress admin → Settings → SiteChat MCP → Connection keys → Create key → "Copy connection key") and call site_connect.
-- To work on a site: site_tools (find the tool and its arguments) → site_run. For the same job on several sites use sites_run_all.
+- To work on a site: site_tools (find the tool and its arguments) → site_run. For the same job on several sites use sites_run_all.\n- Images: files on this computer → site_upload_file. Public image URLs → site_run media_upload, or put <img> tags in post content (post_create/post_update import them into the media library automatically). Never invent image URLs.
 - Never send confirm=true until the user has clearly agreed to that exact destructive action (deleting, updates, installs, settings, bulk replace, user changes).
 - Never print connection keys back to the user.`;
 

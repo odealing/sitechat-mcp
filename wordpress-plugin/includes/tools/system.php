@@ -67,7 +67,7 @@ add_action('scmcp_register_tools', function () {
         'active_plugins' => $active, 'seo_plugins' => $seo, 'cache_plugins' => $cache,
         'woocommerce' => class_exists('WooCommerce'), 'jetpack' => class_exists('Jetpack'), 'elementor' => defined('ELEMENTOR_VERSION'), 'acf' => class_exists('ACF'),
         'content' => $counts, 'users' => (int)count_users()['total_users'], 'comments_pending' => (int)wp_count_comments()->moderated,
-        'updates' => ['core' => (bool)array_filter((array)get_core_updates(), function ($u) { return $u->response === 'upgrade'; }), 'plugins' => count(get_plugin_updates()), 'themes' => count(get_theme_updates())],
+        'updates' => ['core' => (bool)array_filter((array)(get_core_updates() ?: []), function ($u) { return is_object($u) && ($u->response ?? '') === 'upgrade'; }), 'plugins' => count(get_plugin_updates()), 'themes' => count(get_theme_updates())],
         'maintenance_mode' => !empty(get_option('scmcp_maintenance')['on']),
         'sitechat' => ['read_only' => $s['read_only'], 'confirmations' => $s['require_confirm'], 'switches' => array_intersect_key($s, array_flip(['allow_delete', 'allow_extensions', 'allow_core', 'allow_users', 'allow_options', 'allow_rest', 'allow_sql_read', 'allow_sql_write', 'allow_files']))],
       ];

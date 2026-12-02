@@ -85,23 +85,6 @@ function scmcp_plugin_active($file) {
 }
 
 /** Download a remote URL into the media library. Returns attachment id. */
-function scmcp_sideload($url, $post_id = 0, $title = '', $alt = '') {
-  scmcp_admin_includes();
-  if (!wp_http_validate_url($url)) scmcp_fail('Invalid or unsafe URL: ' . $url);
-  $tmp = download_url($url, 60);
-  scmcp_wp($tmp);
-  $name = basename(parse_url($url, PHP_URL_PATH)) ?: 'file';
-  if (!preg_match('/\.[a-z0-9]{2,5}$/i', $name)) {
-    $mime = wp_get_image_mime($tmp);
-    $ext = $mime ? (wp_get_default_extension_for_mime_type($mime) ?: 'jpg') : 'bin';
-    $name .= '.' . $ext;
-  }
-  $id = media_handle_sideload(['name' => sanitize_file_name($name), 'tmp_name' => $tmp], $post_id, $title ?: null);
-  if (is_wp_error($id)) { @unlink($tmp); scmcp_fail($id->get_error_message()); }
-  if ($alt !== '') update_post_meta($id, '_wp_attachment_image_alt', sanitize_text_field($alt));
-  return $id;
-}
-
 function scmcp_media_summary($id) {
   $p = get_post($id);
   if (!$p || $p->post_type !== 'attachment') return null;

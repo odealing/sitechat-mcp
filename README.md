@@ -8,11 +8,12 @@ Chat with Claude or ChatGPT to manage WordPress sites. You can write and edit pa
 |---|---|
 | [`wordpress-plugin/`](wordpress-plugin) | **SiteChat MCP**, the WordPress plugin. It turns a site into a secure MCP server with 87 tools. |
 | [`claude-plugin/`](claude-plugin) | **SiteChat for WordPress**, the Claude plugin. One connector for all your sites, plus skills. |
-| [`tests/`](tests) | Automated tests against a simulated WordPress (187 checks). |
+| [`tests/`](tests) | Automated tests: a simulated WordPress (187 checks) and a real WordPress on SQLite (`tests/real-wp`, 22 checks). |
 
 ## What it can do
 
 - **Content:** posts, pages, custom post types, custom fields (ACF), revisions, categories and tags, comments, and safe search & replace.
+- **Images:** upload by URL, base64 or from your computer (Claude plugin). Images in post content are imported into the media library, attached to the post, and the first one becomes the featured image.
 - **Page builders:**
   - Supported: Elementor (incl. Pro), WPBakery / Visual Composer, Divi 4, Beaver Builder, Bricks, Avada, Oxygen (text) and the block editor.
   - Read any layout and edit text, links, images and styles.
@@ -65,10 +66,11 @@ Full details are in [`wordpress-plugin/readme.txt`](wordpress-plugin/readme.txt)
 
 ```bash
 ./tests/run-all.sh   # PHP 7.4+ with pdo_sqlite, Node 18+
+./tests/real-wp/setup.sh && php tests/real-wp/media-test.php http://localhost:8080 "$(cat /tmp/sitechat-realwp/key.txt)"   # real WordPress
 ./build.sh           # creates dist/sitechat-mcp.zip and dist/sitechat-wordpress.plugin
 ```
 
-The tests use a simulated WordPress, not a real one. Test changes on a staging site before using them in production.
+Most tests use a simulated WordPress; the media tests run on a real WordPress. Test changes on a staging site before using them in production.
 
 Other plugins can add tools with the `scmcp_register_tools` action (see readme.txt).
 

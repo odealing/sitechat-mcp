@@ -103,6 +103,7 @@ scmcp_tool($B + ['name' => 'builder_add_section', 'title' => 'Add a section to a
     'raw' => ['type' => ['string', 'array'], 'description' => 'Native data instead of widgets']],
   'run' => function ($a) {
     $id = (int)$a['id']; scmcp_b_can($id);
+    $GLOBALS['scmcp_builder_post'] = $id; // images get attached to this page
     $want = scmcp_arg($a, 'builder');
     $current = scmcp_b_detect($id);
     $empty = trim(wp_strip_all_tags((string)get_post_field('post_content', $id))) === '' && $current !== 'elementor' && $current !== 'bricks' && $current !== 'beaver' && $current !== 'oxygen';

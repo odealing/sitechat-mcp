@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SiteChat MCP — Manage WordPress from ChatGPT & Claude
  * Description:       Turns your WordPress site into a secure MCP server. Connect ChatGPT or Claude and manage posts, pages, page builders (Elementor, WPBakery, Divi, Beaver Builder, Bricks, Oxygen, Avada), media, plugins, themes, SEO (Yoast, Rank Math, AIOSEO, SEOPress), cache (WP Rocket, LiteSpeed, W3 Total Cache and more), Jetpack, WooCommerce, users, settings and anything with a REST API, just by chatting.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Plugin URI:        https://odealing.com/
@@ -14,7 +14,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('SCMCP_VERSION', '1.2.0');
+define('SCMCP_VERSION', '1.2.1');
 define('SCMCP_FILE', __FILE__);
 define('SCMCP_DIR', plugin_dir_path(__FILE__));
 define('SCMCP_URL', plugin_dir_url(__FILE__));
@@ -30,6 +30,7 @@ require_once SCMCP_DIR . 'includes/apikeys.php';
 require_once SCMCP_DIR . 'includes/sessions.php';
 require_once SCMCP_DIR . 'includes/features.php';
 require_once SCMCP_DIR . 'includes/builders-core.php';
+require_once SCMCP_DIR . 'includes/media-import.php';
 foreach (glob(SCMCP_DIR . 'includes/tools/*.php') as $f) require_once $f;
 if (is_admin()) require_once SCMCP_DIR . 'admin/settings.php';
 

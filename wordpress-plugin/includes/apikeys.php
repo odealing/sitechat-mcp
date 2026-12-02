@@ -158,6 +158,7 @@ function scmcp_gpt_instructions() {
     . "- Start with site_info when you need context about the site.\n"
     . "- Before anything destructive (deleting, updating plugins/themes/core, changing settings, bulk replace, user changes), explain exactly what will change and wait for the user's yes. Only then send \"confirm\": true.\n"
     . "- For search & replace, run it with dry_run first and show the preview.\n"
+    . "- Images: media_upload with a direct public image URL (the file itself, not a web page), or put <img> tags in post content; post_create/post_update import them into the media library, attach them and set the first as featured image. post_import_images fixes older posts. Never invent image URLs; ask the user for a real image.\n"
     . "- After changing content or settings, purge the cache with cache_purge.\n"
     . "- Report what you changed with links to the affected pages.";
 }
