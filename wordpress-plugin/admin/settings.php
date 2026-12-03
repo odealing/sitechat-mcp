@@ -8,11 +8,19 @@ add_action('admin_menu', function () {
 function scmcp_admin_url($args = []) { return add_query_arg(array_merge(['page' => 'sitechat-mcp'], $args), admin_url('options-general.php')); }
 function scmcp_admin_back($args) { wp_safe_redirect(scmcp_admin_url($args)); exit; }
 function scmcp_admin_guard($nonce) { if (!current_user_can('manage_options')) wp_die('No'); check_admin_referer($nonce); }
+/** Feature settings need an active license (revoking/pausing connections never does). */
+function scmcp_admin_require_license() {
+  if (function_exists('scmcp_license_entitled') && !scmcp_license_entitled()) {
+    set_transient('scmcp_license_notice_' . get_current_user_id(), ['ok' => false, 'message' => __('SiteChat MCP settings are locked until the license is active. Activate or renew it below.', 'sitechat-mcp')], 120);
+    wp_safe_redirect(admin_url('options-general.php?page=sitechat-mcp&tab=license')); exit;
+  }
+}
 
 /* ============================================================ save handlers */
 
 add_action('admin_post_scmcp_save', function () {
   scmcp_admin_guard('scmcp_save');
+  scmcp_admin_require_license();
   $s = scmcp_settings(); $in = wp_unslash($_POST);
   $tab = sanitize_key($in['tab'] ?? 'settings');
   if ($tab === 'settings') {
@@ -57,6 +65,7 @@ function scmcp_controls_from_post(array $in) {
 
 add_action('admin_post_scmcp_newkey', function () {
   scmcp_admin_guard('scmcp_newkey');
+  scmcp_admin_require_license();
   $in = wp_unslash($_POST);
   $plain = scmcp_create_key($in['label'] ?? '', get_current_user_id(), scmcp_controls_from_post($in), max(0, (int)($in['days'] ?? 0)));
   set_transient('scmcp_newkey_' . get_current_user_id(), $plain, 900);
@@ -71,7 +80,7 @@ add_action('admin_post_scmcp_session', function () {
   $m = scmcp_client_meta($cid);
   if ($do === 'revoke') scmcp_revoke_client($cid);
   if ($do === 'pause' || $do === 'resume') { $m['paused'] = $do === 'pause'; scmcp_client_meta_save($cid, $m); }
-  if ($do === 'save') scmcp_client_meta_save($cid, array_merge($m, scmcp_controls_from_post($in)));
+  if ($do === 'save') { scmcp_admin_require_license(); scmcp_client_meta_save($cid, array_merge($m, scmcp_controls_from_post($in))); }
   scmcp_admin_back(['tab' => sanitize_key($in['back'] ?? 'sessions'), 'done' => $do]);
 });
 
@@ -92,6 +101,7 @@ add_action('admin_post_scmcp_revoke_all', function () {
 
 add_action('admin_post_scmcp_export', function () {
   scmcp_admin_guard('scmcp_export');
+  scmcp_admin_require_license();
   global $wpdb;
   [$where, $params] = scmcp_log_filters(wp_unslash($_POST));
   $sql = "SELECT ts, client, client_id, user_id, tool, kind, status, args, message, ip, ms FROM {$wpdb->prefix}scmcp_log $where ORDER BY id DESC LIMIT 50000";
@@ -173,6 +183,8 @@ function scmcp_settings_page() {
       .scmcp .row-actions-inline form{display:inline}.scmcp .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#00a32a;margin-right:4px;animation:scp 1.5s infinite}@keyframes scp{50%{opacity:.3}}
     </style>
     <?php
+    if (!scmcp_license_entitled() && !in_array($tab, ['license', 'sessions'], true)) { scmcp_license_locked_panel(); echo '</div>'; return; }
+    if (!scmcp_license_entitled() && $tab === 'sessions') echo '<div class="notice notice-warning inline"><p>' . esc_html__('License not active: you can still pause or revoke AI connections here for security. Other settings are locked.', 'sitechat-mcp') . ' <a href="' . esc_url(scmcp_admin_url(['tab' => 'license'])) . '">' . esc_html__('Open License', 'sitechat-mcp') . '</a></p></div>';
     switch ($tab) {
       case 'license': scmcp_license_tab(); break;
       case 'sessions': scmcp_tab_sessions(); break;
@@ -472,6 +484,23 @@ function scmcp_tab_secret($s) { ?>
       <p><label><input type="checkbox" name="regenerate" value="1"> Generate a new secret (the old URL stops working)</label></p>
       <?php submit_button('Save'); ?>
     </form>
+  </div>
+  <?php
+}
+
+function scmcp_license_locked_panel() {
+  $L = scmcp_license_links(); $i = scmcp_license_state_info(); ?>
+  <div style="background:#0f1115;color:#e7e9ee;border-radius:14px;padding:34px;max-width:760px;margin-top:18px;border:1px solid #262b36">
+    <div style="font-size:40px;line-height:1">🔒</div>
+    <h2 style="color:#fff;margin:12px 0 6px"><?php esc_html_e('SiteChat MCP license needed', 'sitechat-mcp'); ?></h2>
+    <p style="color:#9aa3b2;font-size:14px;margin:0 0 6px"><?php echo esc_html(sprintf(__('Status: %s.', 'sitechat-mcp'), $i['label'])); ?> <?php esc_html_e('AI website management and these settings are paused until the license is active. Your website, content and settings are not changed.', 'sitechat-mcp'); ?></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 6px">
+      <a href="<?php echo esc_url(scmcp_admin_url(['tab' => 'license'])); ?>" style="background:#FF7900;color:#111;font-weight:700;border-radius:8px;padding:10px 18px;text-decoration:none"><?php esc_html_e('Activate or check license', 'sitechat-mcp'); ?></a>
+      <a href="<?php echo esc_url($L['shop']); ?>" target="_blank" rel="noopener" style="border:1px solid #FF7900;color:#FF7900;font-weight:700;border-radius:8px;padding:10px 18px;text-decoration:none"><?php esc_html_e('Buy or renew a plan', 'sitechat-mcp'); ?></a>
+      <a href="<?php echo esc_url($L['account']); ?>" target="_blank" rel="noopener" style="border:1px solid #FF7900;color:#FF7900;font-weight:700;border-radius:8px;padding:10px 18px;text-decoration:none"><?php esc_html_e('My Account', 'sitechat-mcp'); ?></a>
+      <a href="<?php echo esc_url($L['api_keys']); ?>" target="_blank" rel="noopener" style="border:1px solid #FF7900;color:#FF7900;font-weight:700;border-radius:8px;padding:10px 18px;text-decoration:none"><?php esc_html_e('License keys', 'sitechat-mcp'); ?></a>
+    </div>
+    <p style="color:#9aa3b2;font-size:13px;margin-top:14px"><?php esc_html_e('For security you can still pause or revoke existing AI connections under Sessions.', 'sitechat-mcp'); ?></p>
   </div>
   <?php
 }

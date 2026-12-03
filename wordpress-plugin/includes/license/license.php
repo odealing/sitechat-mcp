@@ -33,13 +33,36 @@ function scmcp_license_products() {
 function scmcp_license_links() {
   $base = untrailingslashit(defined('SCMCP_LICENSE_STORE_URL') ? SCMCP_LICENSE_STORE_URL : 'https://odealing.com');
   return apply_filters('scmcp_license_links', [
-    'account' => $base . '/my-account/',
-    'api_keys' => $base . '/my-account/api-keys/',
-    'renew' => $base . '/my-account/subscriptions/',
-    'purchase' => $base . '/',
+    'shop' => $base . '/shop/',              // buy or renew a plan
+    'account' => $base . '/my-account/',     // orders, subscriptions, renewals
+    'api_keys' => $base . '/my-account/api-keys/', // license keys and activations
+    'renew' => $base . '/my-account/',
+    'purchase' => $base . '/shop/',
     'support' => $base . '/',
-    'products' => array_map(function ($id) use ($base) { return $base . '/?post_type=product&p=' . $id; }, array_combine(array_keys(scmcp_license_products()), array_keys(scmcp_license_products()))),
   ]);
+}
+
+/**
+ * The message ChatGPT / Claude must show when the license is not active: what happened, what was NOT changed,
+ * and exactly where to go. Plain text with full URLs so every client can display it.
+ */
+function scmcp_license_user_message($info = null) {
+  $i = $info ?: scmcp_license_state_info();
+  $L = scmcp_license_links();
+  $site = wp_parse_url(home_url(), PHP_URL_HOST);
+  $why = [
+    'none' => 'no license is activated on this website',
+    'inactive' => 'this website is no longer activated for the license',
+    'revoked' => 'the license is not active (expired, cancelled, on hold or refunded)',
+    'overdue' => 'the license could not be verified for too long',
+    'site_changed' => 'the website address changed, so it needs to be activated again',
+  ][$i['state']] ?? 'the license is not active';
+  return "SiteChat MCP license check needed on $site: $why. AI website management is paused until the license is active again. Nothing on the website was changed.\n\n"
+    . "To continue:\n"
+    . "1. Buy or renew a plan: {$L['shop']}\n"
+    . "2. Manage your subscription in My Account: {$L['account']}\n"
+    . "3. Find your license key and manage activated websites: {$L['api_keys']}\n"
+    . "4. In WordPress, open Settings → SiteChat MCP → License, then activate the key or click \"Check license status\".";
 }
 
 /* ---------------- storage ---------------- */
@@ -120,7 +143,7 @@ function scmcp_license_state_info($state = null) {
     'grace' => ['Active (offline grace)', 'The license server could not be reached; access continues until ' . wp_date('Y-m-d H:i', (int)$l['last_success'] + scmcp_license_grace_seconds()) . ' while checks retry.'],
     'overdue' => ['Verification overdue', 'The license could not be verified for longer than the grace period. AI features are paused until a check succeeds (Settings → SiteChat MCP → License → Check status).'],
     'inactive' => ['Inactive', 'This website is no longer activated for the license (it was deactivated, e.g. from your ODealing account). Reactivate it in Settings → SiteChat MCP → License.'],
-    'revoked' => ['License not valid', 'The license server says: ' . ($l['message'] ?: 'the license is not valid') . '. Renew or reactivate at ' . $links['renew'] . '.'],
+    'revoked' => ['License not active', 'The license server says: ' . ($l['message'] ?: 'the license is not active') . '. Renew at ' . $links['shop'] . ' or check your subscription in My Account (' . $links['account'] . ').'],
     'site_changed' => ['Reactivation needed', 'This site\'s address changed (' . $l['activated_url'] . ' → ' . scmcp_license_site_id() . '), or it is a copy of another site. Each site needs its own activation: deactivate the old site and activate this one in Settings → SiteChat MCP → License.'],
   ];
   return ['state' => $s, 'label' => $map[$s][0] ?? $s, 'message' => $map[$s][1] ?? ''];
@@ -182,7 +205,7 @@ function scmcp_license_discover($key, $instance) {
  */
 function scmcp_license_activate($key, $product_id = 0) {
   $key = trim((string)$key);
-  if (!preg_match('/^[A-Za-z0-9_\-]{8,128}$/', $key)) return ['ok' => false, 'message' => 'That does not look like a license key. Copy it from your ODealing account → API Keys.'];
+  if (!preg_match('/^[A-Za-z0-9_\-]{8,128}$/', $key)) return ['ok' => false, 'message' => 'That does not look like a license key. Copy it from ' . scmcp_license_links()['api_keys']];
   $old = scmcp_license_get();
   // A moved/cloned site (or a new key) gets a fresh instance so it never reuses another site's activation
   $regen = ($old['activated_url'] && $old['activated_url'] !== scmcp_license_site_id());
@@ -232,7 +255,7 @@ function scmcp_license_activate($key, $product_id = 0) {
 function scmcp_license_explain($err) {
   $e = strtolower($err);
   if (strpos($e, 'remaining') !== false || strpos($e, 'exceed') !== false || strpos($e, 'limit') !== false || strpos($e, 'no activations') !== false)
-    return $err . ' — Each license allows one website. Deactivate the old website first (in its SiteChat MCP → License tab, or in your ODealing account → API Keys), then activate this one.';
+    return $err . ' — Each license allows one website. Deactivate the old website first (in its SiteChat MCP → License tab, or at ' . scmcp_license_links()['api_keys'] . '), then activate this one.';
   return $err;
 }
 
@@ -333,17 +356,25 @@ function scmcp_license_gate($tool) {
   scmcp_license_maybe_check_on_request();
   if (scmcp_license_entitled()) return null;
   $i = scmcp_license_state_info();
-  $links = scmcp_license_links();
-  return ['error' => $i['message'], 'code' => 'license_' . $i['state'], 'hint' => 'The site owner can renew at ' . $links['renew'] . ', buy a license at ' . $links['purchase'] . ', or manage it in WordPress → Settings → SiteChat MCP → License. No website content was changed.'];
+  $L = scmcp_license_links();
+  return [
+    'error' => scmcp_license_user_message($i),
+    'code' => 'license_' . $i['state'],
+    'hint' => 'Show the user this message exactly, including the three links. Do not retry other tools until the license is active.',
+    'details' => ['license_status' => $i['label'], 'shop' => $L['shop'], 'my_account' => $L['account'], 'license_keys' => $L['api_keys']],
+  ];
 }
 
 add_action('scmcp_register_tools', function () {
   scmcp_tool(['name' => 'license_status', 'title' => 'SiteChat license status', 'mode' => 'read', 'cap' => 'read', 'module' => 'system',
-    'desc' => 'Shows whether this site\'s SiteChat MCP license is active (package, state, last verification). Use it when other tools report a license problem. The license key itself is never shown.',
+    'desc' => 'Checks this site\'s SiteChat MCP license. If it is not active, AI website management is paused: call this and show the user the returned "tell_user" message exactly, with its links. The license key itself is never shown.',
     'run' => function () {
-      $l = scmcp_license_get(); $i = scmcp_license_state_info();
-      return ['state' => $i['state'], 'label' => $i['label'], 'message' => $i['message'], 'package' => $l['product_title'] ?: null, 'site' => scmcp_license_site_id(),
-        'last_verified' => $l['last_success'] ? gmdate('c', (int)$l['last_success']) : null, 'manage' => admin_url('options-general.php?page=sitechat-mcp&tab=license')];
+      $l = scmcp_license_get(); $i = scmcp_license_state_info(); $L = scmcp_license_links();
+      $ok = scmcp_license_entitled();
+      return ['active' => $ok, 'state' => $i['state'], 'label' => $i['label'], 'package' => $l['product_title'] ?: null, 'site' => scmcp_license_site_id(),
+        'last_verified' => $l['last_success'] ? gmdate('c', (int)$l['last_success']) : null,
+        'tell_user' => $ok ? 'The SiteChat MCP license is active' . ($i['state'] === 'grace' ? ' (the license server is temporarily unreachable; it keeps working while checks retry).' : '.') : scmcp_license_user_message($i),
+        'links' => ['shop' => $L['shop'], 'my_account' => $L['account'], 'license_keys' => $L['api_keys']]];
     }]);
 });
 

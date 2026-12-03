@@ -43,5 +43,6 @@ wp_set_current_user(1); activate_plugin('sitechat-mcp/sitechat-mcp.php');
 file_put_contents(__DIR__ . '/key.txt', scmcp_create_key('Tests', 1));
 PHP
 php boot.php
+pkill -f "php -S localhost:8080" 2>/dev/null || true; sleep 1
 (PHP_CLI_SERVER_WORKERS=6 nohup php -S localhost:8080 -t wp > server.log 2>&1 &)
 sleep 1; echo "Real WordPress at http://localhost:8080, key in $DIR/key.txt"

@@ -100,7 +100,7 @@ function scmcp_license_tab() {
         <button class="btn"><?php echo in_array($info['state'], ['active', 'grace'], true) ? esc_html__('Reactivate', 'sitechat-mcp') : esc_html__('Activate license', 'sitechat-mcp'); ?></button>
       </form>
       <?php if (!empty($l['discovered'])): ?><p class="mut"><?php esc_html_e('This key includes several packages:', 'sitechat-mcp'); ?> <?php echo esc_html(implode(', ', array_map(function ($d) { return $d['title'] . ' (#' . $d['product_id'] . ')'; }, $l['discovered']))); ?>. <?php esc_html_e('Pick one above and activate again.', 'sitechat-mcp'); ?></p><?php endif; ?>
-      <p class="mut" style="margin-bottom:0"><?php esc_html_e('Your key is stored encrypted and is only ever shown masked. Find it in your ODealing account under API Keys.', 'sitechat-mcp'); ?></p>
+      <p class="mut" style="margin-bottom:0"><?php printf(esc_html__('Your key is stored encrypted and is only ever shown masked. Find your key at %s.', 'sitechat-mcp'), '<a href="' . esc_url($links['api_keys']) . '" target="_blank" rel="noopener">' . esc_html($links['api_keys']) . '</a>'); ?></p>
       <?php if ($key): ?>
       <div class="row" style="margin-top:12px">
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('scmcp_license'); ?><input type="hidden" name="action" value="scmcp_license"><input type="hidden" name="do" value="check"><button class="btn ghost"><?php esc_html_e('Check license status', 'sitechat-mcp'); ?></button></form>
@@ -123,11 +123,10 @@ function scmcp_license_tab() {
 
     <hr>
     <div class="links">
-      <a href="<?php echo esc_url($links['account']); ?>" target="_blank" rel="noopener"><?php esc_html_e('Customer account', 'sitechat-mcp'); ?></a>
-      <a href="<?php echo esc_url($links['renew']); ?>" target="_blank" rel="noopener"><?php esc_html_e('Renew subscription', 'sitechat-mcp'); ?></a>
-      <a href="<?php echo esc_url($links['purchase']); ?>" target="_blank" rel="noopener"><?php esc_html_e('Purchase a license', 'sitechat-mcp'); ?></a>
+      <a href="<?php echo esc_url($links['shop']); ?>" target="_blank" rel="noopener"><?php esc_html_e('Buy or renew a plan', 'sitechat-mcp'); ?></a>
+      <a href="<?php echo esc_url($links['account']); ?>" target="_blank" rel="noopener"><?php esc_html_e('My Account', 'sitechat-mcp'); ?></a>
+      <a href="<?php echo esc_url($links['api_keys']); ?>" target="_blank" rel="noopener"><?php esc_html_e('License keys & activated websites', 'sitechat-mcp'); ?></a>
       <a href="<?php echo esc_url($links['support']); ?>" target="_blank" rel="noopener"><?php esc_html_e('Technical support', 'sitechat-mcp'); ?></a>
-      <a href="<?php echo esc_url($links['api_keys']); ?>" target="_blank" rel="noopener"><?php esc_html_e('Manage activations', 'sitechat-mcp'); ?></a>
     </div>
     <hr>
     <details><summary><?php esc_html_e('Offline grace period and data sent to ODealing', 'sitechat-mcp'); ?></summary>

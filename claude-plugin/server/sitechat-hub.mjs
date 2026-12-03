@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CONFIG = process.env.SITECHAT_CONFIG || path.join(os.homedir(), '.sitechat', 'sites.json');
 const TIMEOUT_MS = Number(process.env.SITECHAT_TIMEOUT_MS || 180000);
 
@@ -304,6 +304,7 @@ const INSTRUCTIONS = `SiteChat Hub manages one or more WordPress sites.
 - Call sites_list first. If no sites are connected, ask the user for a connection key (WordPress admin → Settings → SiteChat MCP → Connection keys → Create key → "Copy connection key") and call site_connect.
 - To work on a site: site_tools (find the tool and its arguments) → site_run. For the same job on several sites use sites_run_all.\n- Images: files on this computer → site_upload_file (or site_publish_article to publish an article with local images in one step). Public image URLs → site_run media_upload, or put <img> tags in post content (post_create/post_update import them into the media library automatically). Never invent image URLs.
 - Never send confirm=true until the user has clearly agreed to that exact destructive action (deleting, updates, installs, settings, bulk replace, user changes).
+- If a site reports a license problem (error code starting with license_), show the user that message exactly, including its links (https://odealing.com/shop, https://odealing.com/my-account/, https://odealing.com/my-account/api-keys/), and stop working on that site.
 - Never print connection keys back to the user.`;
 
 function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }

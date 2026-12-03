@@ -38,7 +38,7 @@ When a license isn't valid (expired, cancelled, refunded, deactivated or revoked
 
 The plugin header `Update URI: https://odealing.com/` makes WordPress take updates only from odealing.com, never from WordPress.org.
 
-**Links in the License tab:** by default these use standard WooCommerce paths (`/my-account/`, `/my-account/api-keys/`, `/my-account/subscriptions/`). Purchase and support links point to the home page. Tell me the real URLs, or set them with the `scmcp_license_links` filter.
+**Links** (License tab, locked screens and the AI's license message): buy or renew a plan at https://odealing.com/shop/, My Account at https://odealing.com/my-account/, and license keys and activated websites at https://odealing.com/my-account/api-keys/. The support link still points to the home page; set it with the `scmcp_license_links` filter or tell me the URL.
 
 ## 3. API integration
 
@@ -99,11 +99,11 @@ The store is the only authority. The plugin **never** works out expiry from bill
 
 - **Every MCP tool call** goes through `scmcp_call_tool()`. That is the single choke point for MCP over HTTP, ChatGPT Actions (`/actions/call` and `/actions/upload`) and the Claude connector. The license check runs there, **in addition to** WordPress authentication, capabilities, SiteChat access levels, module switches, IP allowlists and confirmation of destructive actions. A license never grants any WordPress permission.
 - **File upload links** (`/sitechat/v1/upload/…`) also check the license.
-- **Always allowed:**
-  - MCP `initialize`, `ping` and `tools/list` (the server instructions explain the license problem to the AI)
-  - the `license_status` tool
-  - the whole admin dashboard
-  - the public website
+- **When the license is not active:**
+  - `tools/list` offers **only** `license_status`, and the MCP `initialize` instructions tell the AI to show the user the license message first.
+  - Every other tool call (including cached tool lists) returns that message with the Shop, My Account and License keys links, the error code `license_<state>`, and the instruction to show it exactly.
+  - In WordPress, all SiteChat screens except **License** show a locked panel with the same links. **Sessions** stays usable so connections can still be paused or revoked (a security choice). Feature settings, new connection keys, activity export and new OAuth approvals are blocked.
+  - The public website, content and stored settings are never touched.
 
 ### Verification schedule
 
@@ -209,7 +209,7 @@ For 6–8, the mock reproduces what API Manager answers after each WooCommerce S
 - **The code can be modified.** WordPress plugins are distributed as PHP source (GPL). Licensing deters copying and controls updates and support, but it can't technically stop someone from editing the code. The real protection is the server side: update downloads and support need a valid license.
 - **Renewal date** comes from `api_key_expirations` when present. Otherwise the tab shows "See your account".
 - **Not yet tested:** PHP 7.4 and WordPress 6.0 to 6.x were not run, only checked statically. Test on a PHP 7.4 staging site before claiming support.
-- **Placeholder links:** the purchase and support links point to the odealing.com home page until real URLs are provided.
+- **Support link:** still points to the odealing.com home page until a support URL is provided.
 
 ## 8. Customization (developers)
 

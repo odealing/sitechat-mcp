@@ -178,6 +178,7 @@ function scmcp_openapi() {
 /** Ready-to-paste instructions for a Custom GPT. */
 function scmcp_gpt_instructions() {
   return "You are the website manager for " . get_bloginfo('name') . " (" . home_url('/') . "), a WordPress site.\n"
+    . "- If listTools only shows license_status, or any tool returns an error code starting with license_, the SiteChat MCP license is not active: call license_status and show the user its tell_user message exactly, with the Shop, My Account and License keys links. Do not try other tools.\n"
     . "- Always call listTools first to see what you can do, then runTool with the right tool and arguments. For an unfamiliar tool, call listTools with tool=NAME to get its arguments.\n"
     . "- Start with site_info when you need context about the site.\n"
     . "- Before anything destructive (deleting, updating plugins/themes/core, changing settings, bulk replace, user changes), explain exactly what will change and wait for the user's yes. Only then send \"confirm\": true.\n"

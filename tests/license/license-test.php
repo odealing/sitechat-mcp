@@ -70,7 +70,7 @@ check('key encrypted at rest (not in the database as plain text)', is_string($ra
 [$e, $d] = mcp(8080, $K1, 'db_query', ['sql' => "SELECT option_value FROM {prefix}options WHERE option_name='scmcp_license'"]); check('AI cannot read it with SQL', $e && strpos(json_encode($d), 's1:') === false, $d);
 $html = wp($SITE1, 'define("WP_ADMIN", true); require_once ABSPATH."wp-admin/includes/admin.php"; require_once WP_PLUGIN_DIR."/sitechat-mcp/admin/settings.php"; require_once WP_PLUGIN_DIR."/sitechat-mcp/admin/license-page.php"; $_GET=["tab"=>"license"]; ob_start(); scmcp_settings_page(); echo json_encode(ob_get_clean());');
 check('dashboard shows the key masked only', is_string($html) && strpos($html, 'ANNUAL-TEST-KEY-0002') === false && strpos($html, '0002') !== false, is_string($html) ? '' : $html);
-foreach (['Current package', 'Activation status', 'Registered website', 'Activations', 'Renewal / expiration', 'Installed version', 'Latest version', 'Last successful verification', 'Customer account', 'Renew subscription', 'Purchase a license', 'Technical support', 'Check license status', 'Deactivate license', '#FF7900'] as $label) check("dashboard: $label", is_string($html) && strpos($html, $label) !== false);
+foreach (['Current package', 'Activation status', 'Registered website', 'Activations', 'Renewal / expiration', 'Installed version', 'Latest version', 'Last successful verification', 'My Account', 'Buy or renew a plan', 'License keys &amp; activated websites', 'Technical support', 'Check license status', 'Deactivate license', '#FF7900'] as $label) check("dashboard: $label", is_string($html) && strpos($html, $label) !== false);
 
 echo "4–5. Second website, clone/domain change, transfer\n";
 shell_exec("rm -rf $SITE2 && cp -r $SITE1 $SITE2 && sed -i 's#localhost:8080#localhost:8081#g' $SITE2/wp/wp-config.php && cd $SITE2 && (PHP_CLI_SERVER_WORKERS=4 nohup php -S localhost:8081 -t wp > server.log 2>&1 &) && sleep 1");
@@ -95,8 +95,19 @@ ctl('set_sub', ['key' => 'MONTHLY-TEST-KEY-0001', 'status' => 'pending-cancel'])
 check('pending cancellation: still active until paid period ends', lic($SITE1)['state'] === 'active');
 ctl('set_sub', ['key' => 'MONTHLY-TEST-KEY-0001', 'status' => 'on-hold']); checknow($SITE1);
 $s = lic($SITE1); check('failed renewal (on-hold): license not valid', $s['state'] === 'revoked' && !$s['entitled'], $s);
-[$e, $d] = mcp(8080, $K1, 'post_create', ['title' => 'x']); check('protected tool refused gracefully with renewal hint', $e && $d['code'] === 'license_revoked' && strpos($d['hint'], 'renew') !== false && strpos($d['hint'], 'No website content was changed') !== false, $d);
-[$e, $d] = mcp(8080, $K1, 'license_status'); check('license_status still answers', !$e && $d['state'] === 'revoked', $d);
+[$e, $d] = mcp(8080, $K1, 'post_create', ['title' => 'x']);
+$links = ['https://localhost/shop/', 'https://localhost/my-account/', 'https://localhost/my-account/api-keys/'];
+$hasLinks = function ($t) use ($links) { foreach ($links as $u) if (strpos((string)$t, $u) === false) return false; return true; };
+check('protected tool refused with the license message + Shop / My Account / License keys links', $e && $d['code'] === 'license_revoked' && $hasLinks($d['error']) && strpos($d['error'], 'Nothing on the website was changed') !== false && strpos($d['hint'], 'exactly') !== false, $d);
+[$e, $d] = mcp(8080, $K1, 'license_status'); check('license_status answers with tell_user message and links', !$e && $d['state'] === 'revoked' && $d['active'] === false && $hasLinks($d['tell_user']) && $d['links']['license_keys'] === $links[2], $d);
+$c = curl_init('http://localhost:8080/index.php?rest_route=/sitechat/v1/mcp'); curl_setopt_array($c, [CURLOPT_POST => 1, CURLOPT_RETURNTRANSFER => 1, CURLOPT_HTTPHEADER => ["Authorization: Bearer $K1", 'Content-Type: application/json'], CURLOPT_POSTFIELDS => '[{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}},{"jsonrpc":"2.0","id":2,"method":"tools/list"}]']);
+$bat = json_decode(curl_exec($c), true);
+check('AI sees only license_status while unlicensed', array_column($bat[1]['result']['tools'] ?? [], 'name') === ['license_status'], $bat[1] ?? null);
+check('MCP instructions tell the AI to show the license message with links first', $hasLinks($bat[0]['result']['instructions'] ?? '') && strpos($bat[0]['result']['instructions'], 'only the license_status tool') !== false, $bat[0]['result']['instructions'] ?? '');
+$c = curl_init('http://localhost:8080/index.php?rest_route=/sitechat/v1/actions/tools'); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => 1, CURLOPT_HTTPHEADER => ["Authorization: Bearer $K1"]]);
+check('Custom GPT listTools also shows only license_status', array_column(json_decode(curl_exec($c), true)['tools'] ?? [], 'name') === ['license_status']);
+$c = curl_init('http://localhost:8080/index.php?rest_route=/sitechat/v1/actions/call'); curl_setopt_array($c, [CURLOPT_POST => 1, CURLOPT_RETURNTRANSFER => 1, CURLOPT_HTTPHEADER => ["Authorization: Bearer $K1", 'Content-Type: application/json'], CURLOPT_POSTFIELDS => '{"tool":"site_info","arguments":{}}']);
+$gr = json_decode(curl_exec($c), true); check('Custom GPT runTool returns the license message with links', $gr['ok'] === false && $hasLinks(json_encode($gr['result'], JSON_UNESCAPED_SLASHES)), $gr);
 $c = curl_init('http://localhost:8080/'); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => 1]); curl_exec($c);
 check('public website still works', curl_getinfo($c, CURLINFO_HTTP_CODE) === 200);
 check('content untouched', (int)wp($SITE1, 'echo json_encode((int)wp_count_posts("post")->publish);') >= 1);

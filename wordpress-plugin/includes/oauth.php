@@ -149,6 +149,11 @@ add_action('template_redirect', function () {
     wp_die(esc_html__('Your WordPress account is not allowed to connect AI assistants. Sign in as an Administrator.', 'sitechat-mcp'), '', 403);
   }
 
+  if (function_exists('scmcp_license_entitled') && !scmcp_license_entitled()) {
+    $L = scmcp_license_links();
+    wp_die('<h1>' . esc_html__('SiteChat MCP license needed', 'sitechat-mcp') . '</h1><p>' . esc_html__('New AI connections can only be approved while the license is active.', 'sitechat-mcp') . '</p><p>'
+      . sprintf('<a href="%s">%s</a> · <a href="%s">%s</a> · <a href="%s">%s</a> · <a href="%s">%s</a>', esc_url($L['shop']), esc_html__('Buy or renew a plan', 'sitechat-mcp'), esc_url($L['account']), esc_html__('My Account', 'sitechat-mcp'), esc_url($L['api_keys']), esc_html__('License keys', 'sitechat-mcp'), esc_url(admin_url('options-general.php?page=sitechat-mcp&tab=license')), esc_html__('Activate license', 'sitechat-mcp')) . '</p>', esc_html__('License needed', 'sitechat-mcp'), ['response' => 403]);
+  }
   if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_admin_referer('scmcp_consent_' . $client->client_id);
     if (empty($_POST['approve'])) $back(['error' => 'access_denied', 'error_description' => 'The user declined access']);

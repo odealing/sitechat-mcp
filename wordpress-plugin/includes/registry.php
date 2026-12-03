@@ -110,7 +110,10 @@ function scmcp_gate_label($g) {
 /** tools/list payload. Unavailable tools are hidden so the AI only sees what it can actually use. */
 function scmcp_tools_list() {
   $out = [];
+  // Without an active license the AI only sees license_status, so it explains the situation instead of trying tools
+  $unlicensed = function_exists('scmcp_license_entitled') && !scmcp_license_entitled();
   foreach (scmcp_all_tools() as $t) {
+    if ($unlicensed && !in_array($t['name'], scmcp_license_free_tools(), true)) continue;
     if (scmcp_tool_blocked($t) !== '') continue;
     $props = $t['props'];
     $req = $t['req'];

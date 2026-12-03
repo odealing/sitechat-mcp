@@ -103,7 +103,7 @@ function scmcp_dispatch($method, $params, &$session) {
 function scmcp_instructions() {
   if (function_exists('scmcp_license_entitled') && !scmcp_license_entitled()) {
     $li = scmcp_license_state_info();
-    return 'IMPORTANT: SiteChat MCP on this site is not licensed (' . $li['label'] . '). ' . $li['message'] . ' Tools will refuse to run until the site owner fixes this; explain it to the user and point them to Settings → SiteChat MCP → License.';
+    return 'IMPORTANT: the SiteChat MCP license on this site is not active (' . $li['label'] . '), so website management is paused and only the license_status tool is available. Whatever the user asks, first tell them this, showing this message exactly with its links:\n\n' . scmcp_license_user_message($li);
   }
   $u = wp_get_current_user();
   $lines = [

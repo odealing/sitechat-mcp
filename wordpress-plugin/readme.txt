@@ -127,6 +127,8 @@ SiteChat MCP requires a license from ODealing (Monthly, Annual or Lifetime; one 
 == Changelog ==
 
 = 2.0.0 =
+* When the license is not active, ChatGPT and Claude only see the license_status tool and show the user a clear message with links to the Shop (https://odealing.com/shop/), My Account (https://odealing.com/my-account/) and License keys (https://odealing.com/my-account/api-keys/).
+* When unlicensed, every SiteChat screen except License shows a locked panel; Sessions stays available so connections can still be paused or revoked. Feature settings, new connection keys, activity export and new AI sign-in approvals are blocked.
 * Commercial licensing with Kestrel API Manager for WooCommerce: License tab (activate, deactivate, check status, package, activations, renewal date, versions, last verification, account/renew/purchase/support links), automatic package detection for all three products from one ZIP.
 * One website per license: per-installation instance ID bound to the site address; clones and domain changes need their own activation; transfer by deactivating the old site.
 * Server-side entitlement in the MCP layer (all tools, ChatGPT Actions, upload links); WordPress permissions and SiteChat access controls are unchanged. Unlicensed sites keep their content, settings and public website; the License tab and license_status tool stay available.

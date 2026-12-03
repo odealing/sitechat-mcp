@@ -71,7 +71,7 @@ A tool can be hidden because its module is switched off under **Settings → Sit
 
 ## Errors
 
-- An error code starting with `license_` (e.g. `license_revoked`, `license_none`, `license_overdue`): the site's SiteChat MCP license is not active. Nothing was changed. Tell the user plainly and point them to WordPress → Settings → SiteChat MCP → License (renew, reactivate or check status); `license_status` shows the details. Do not retry other tools.
+- **License not active** (the site only offers `license_status`, or an error code starts with `license_`, e.g. `license_revoked`, `license_none`, `license_overdue`): stop and tell the user right away. Show the error text (or `license_status` → `tell_user`) exactly as given, including its links: buy or renew at https://odealing.com/shop, My Account at https://odealing.com/my-account/, license keys at https://odealing.com/my-account/api-keys/, then WordPress → Settings → SiteChat MCP → License. Nothing on the site was changed. Do not retry other tools.
 
 - Key rejected / switched off / blocked by firewall: see the connect-wordpress-site skill.
 - "Filesystem credentials required" on installs: the host needs `define('FS_METHOD', 'direct');` in wp-config.php.

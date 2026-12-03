@@ -84,6 +84,8 @@ $me = array_values(array_filter($r['connections'], function ($c) { return $c['th
 check('AI can list sessions (and knows which is itself)', count($r['connections']) >= 4 && $me && $me[0]['name'] === 'Full' && !isset($me[0]['key']), $r);
 $r = json_decode(call($full, 'activity_log', ['changes_only' => true])['content'][0]['text'], true);
 check('AI activity log: changes only', $r && !array_filter($r, function ($x) { return !in_array($x['type'], ['write', 'danger']) || $x['result'] !== 'ok'; }), $r);
+$L = scmcp_license_links();
+check('default links: Shop, My Account, License keys on odealing.com', $L['shop'] === 'https://odealing.com/shop/' && $L['account'] === 'https://odealing.com/my-account/' && $L['api_keys'] === 'https://odealing.com/my-account/api-keys/', $L);
 echo "Admin screens\n";
 require __DIR__ . '/../wordpress-plugin/admin/settings.php';
 foreach (['wp_nonce_field' => '', 'submit_button' => '', 'esc_textarea' => 'x', 'number_format_i18n' => '1', 'checked' => '', 'selected' => '', 'add_options_page' => '', 'is_ssl' => true, 'get_edit_user_link' => ''] as $fn => $ret) if (!function_exists($fn)) eval("function $fn(...\$a) { return " . var_export($ret, true) . "; }");

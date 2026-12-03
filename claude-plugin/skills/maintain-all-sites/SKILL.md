@@ -40,6 +40,10 @@ End with a short "needs attention" list, ordered by severity (site down or unrea
 
 `sites_run_all` → `cache_purge` with `{"scope": "all"}`. No confirmation needed.
 
+## Sites with an inactive license
+
+If a site answers with a `license_` error, list it under "needs attention" with the message it returned (it includes the renewal links) and continue with the other sites.
+
 ## Unreachable sites
 
 When a site returns an error, report it in plain words (key revoked, plugin switched off, firewall, site down) and keep going with the others. `sites_list` with `check: true` tests every connection.
