@@ -10,3 +10,7 @@ $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE 'scmcp\_styles
 
 $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}scmcp_uploads");
 $up = wp_upload_dir(null, false); if (is_dir($up['basedir'] . '/sitechat-tmp')) { foreach (glob($up['basedir'] . '/sitechat-tmp/{,.}*', GLOB_BRACE) as $f) if (is_file($f)) @unlink($f); @rmdir($up['basedir'] . '/sitechat-tmp'); }
+
+foreach (['scmcp_license', 'scmcp_license_instance', 'scmcp_license_transport'] as $o) delete_option($o);
+delete_site_transient('scmcp_update_info');
+wp_clear_scheduled_hook('scmcp_license_cron'); wp_clear_scheduled_hook('scmcp_license_retry');

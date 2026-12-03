@@ -17,10 +17,11 @@ foreach (['AUTH_KEY','SECURE_AUTH_KEY','LOGGED_IN_KEY','NONCE_KEY','AUTH_SALT','
 $table_prefix = 'wp_';
 define('WP_DEBUG', true); define('WP_DEBUG_LOG', true); define('WP_DEBUG_DISPLAY', false);
 define('WP_HOME','http://localhost:8080'); define('WP_SITEURL','http://localhost:8080'); define('FS_METHOD','direct');
+if (file_exists(__DIR__ . '/license-test-config.php')) require __DIR__ . '/license-test-config.php';
 if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '/');
 require_once ABSPATH . 'wp-settings.php';
 CFG
-ln -sfn "$REPO/wordpress-plugin" wp/wp-content/plugins/sitechat-mcp
+if [ "${PLUGIN_MODE:-link}" = "copy" ]; then rm -rf wp/wp-content/plugins/sitechat-mcp; cp -r "$REPO/wordpress-plugin" wp/wp-content/plugins/sitechat-mcp; else ln -sfn "$REPO/wordpress-plugin" wp/wp-content/plugins/sitechat-mcp; fi
 mkdir -p wp/test-images wp/wp-content/mu-plugins
 php -r '$i=imagecreatetruecolor(1200,800);imagefill($i,0,0,imagecolorallocate($i,120,60,230));imagejpeg($i,"wp/test-images/hero.jpg",85);imagepng($i,"wp/test-images/logo.png");imagejpeg($i,"wp/test-images/noext");
 function photo($w,$h,$f,$seed){ mt_srand($seed); $i=imagecreatetruecolor($w,$h); for($y=0;$y<$h;$y++) for($x=0;$x<$w;$x++){ $n=mt_rand(-25,25); imagesetpixel($i,$x,$y,imagecolorallocate($i,max(0,min(255,(int)(120+100*sin($x/97)+$n))),max(0,min(255,(int)(110+90*cos($y/71)+$n))),max(0,min(255,(int)(140+60*sin(($x+$y)/53)+$n))))); } imagepng($i,$f); }

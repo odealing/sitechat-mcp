@@ -64,3 +64,8 @@ function esc_sql($s) { return is_array($s) ? array_map("esc_sql", $s) : addslash
 function size_format($b) { return round($b / 1048576, 1) . ' MB'; }
 function wp_max_upload_size() { return 8 * 1048576; }
 function wp_image_editor_supports($a = []) { return true; }
+
+// Simulated suites test MCP features, not licensing: give the stub site a verified license record.
+add_action('plugins_loaded', function () {
+  if (function_exists('scmcp_license_save') && !getenv('SCMCP_TEST_NO_LICENSE')) scmcp_license_save(['key' => scmcp_license_encrypt('SIMULATED-TEST-KEY'), 'product_id' => 2542, 'instance' => 'sim', 'activated_url' => scmcp_license_site_id(), 'status' => 'active', 'last_success' => time(), 'last_attempt' => time()]);
+}, 1);

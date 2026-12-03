@@ -294,6 +294,7 @@ add_action('scmcp_register_tools', function () {
     'desc' => 'Run a read-only SQL query (SELECT, SHOW, DESCRIBE, EXPLAIN). Use {prefix} for the table prefix, e.g. SELECT ID, post_title FROM {prefix}posts LIMIT 10. Max 500 rows. Password hashes and secrets are hidden.',
     'props' => ['sql' => ['type' => 'string']],
     'run' => function ($a) {
+      if (stripos((string)($a['sql'] ?? $a['query'] ?? ''), 'scmcp_license') !== false) scmcp_fail('SiteChat license data cannot be read through the AI.', 'forbidden');
       global $wpdb; $sql = trim(str_replace('{prefix}', $wpdb->prefix, $a['sql']));
       if (!preg_match('/^(SELECT|SHOW|DESCRIBE|DESC|EXPLAIN)\b/i', $sql) || preg_match('/;\s*\S/', $sql) || preg_match('/\b(INTO\s+OUTFILE|INTO\s+DUMPFILE|LOAD_FILE|SLEEP|BENCHMARK)\b/i', $sql)) scmcp_fail('Only a single read-only SELECT/SHOW/DESCRIBE/EXPLAIN query is allowed here.');
       if (preg_match('/^SELECT/i', $sql) && !preg_match('/\bLIMIT\s+\d+/i', $sql)) $sql = rtrim($sql, '; ') . ' LIMIT 500';

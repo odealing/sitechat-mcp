@@ -2,10 +2,11 @@
 /**
  * Plugin Name:       SiteChat MCP — Manage WordPress from ChatGPT & Claude
  * Description:       Turns your WordPress site into a secure MCP server. Connect ChatGPT or Claude and manage posts, pages, page builders (Elementor, WPBakery, Divi, Beaver Builder, Bricks, Oxygen, Avada), media, plugins, themes, SEO (Yoast, Rank Math, AIOSEO, SEOPress), cache (WP Rocket, LiteSpeed, W3 Total Cache and more), Jetpack, WooCommerce, users, settings and anything with a REST API, just by chatting.
- * Version:           1.3.0
+ * Version:           2.0.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Plugin URI:        https://odealing.com/
+ * Update URI:        https://odealing.com/
  * Author:            ODealing
  * Author URI:        https://odealing.com/
  * License:           GPL-2.0-or-later
@@ -14,7 +15,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('SCMCP_VERSION', '1.3.0');
+define('SCMCP_VERSION', '2.0.0');
 define('SCMCP_FILE', __FILE__);
 define('SCMCP_DIR', plugin_dir_path(__FILE__));
 define('SCMCP_URL', plugin_dir_url(__FILE__));
@@ -32,8 +33,14 @@ require_once SCMCP_DIR . 'includes/features.php';
 require_once SCMCP_DIR . 'includes/builders-core.php';
 require_once SCMCP_DIR . 'includes/media-import.php';
 require_once SCMCP_DIR . 'includes/uploads.php';
+require_once SCMCP_DIR . 'includes/license/client.php';
+require_once SCMCP_DIR . 'includes/license/license.php';
+require_once SCMCP_DIR . 'includes/license/updater.php';
 foreach (glob(SCMCP_DIR . 'includes/tools/*.php') as $f) require_once $f;
-if (is_admin()) require_once SCMCP_DIR . 'admin/settings.php';
+if (is_admin()) {
+  require_once SCMCP_DIR . 'admin/settings.php';
+  require_once SCMCP_DIR . 'admin/license-page.php';
+}
 
 register_activation_hook(__FILE__, 'scmcp_activate');
 function scmcp_activate() {
@@ -148,6 +155,7 @@ function scmcp_default_settings() {
     'media_max_mb'    => 20,       // max upload size
     'media_base64_max_mb' => 8,    // max decoded size for base64 uploads
     'upload_ttl'      => 900,      // upload link lifetime in seconds
+    'license_grace_days' => 7,     // keep working this long while the license server is unreachable (1-14)
   ];
 }
 

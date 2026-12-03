@@ -1,10 +1,11 @@
 === SiteChat MCP — Manage WordPress from ChatGPT & Claude ===
 Contributors: odealing
+Update URI: https://odealing.com/
 Donate link: https://odealing.com/
 Plugin URI: https://odealing.com/
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 2.0.0
 License: GPLv2 or later
 
 Connect ChatGPT or Claude to your WordPress site and manage it just by chatting. By ODealing (https://odealing.com/).
@@ -119,7 +120,19 @@ add_action('scmcp_register_tools', function () {
   ]);
 });
 
+== Commercial license ==
+
+SiteChat MCP requires a license from ODealing (Monthly, Annual or Lifetime; one website each). Activate it in Settings → SiteChat MCP → License. See docs/LICENSING.md.
+
 == Changelog ==
+
+= 2.0.0 =
+* Commercial licensing with Kestrel API Manager for WooCommerce: License tab (activate, deactivate, check status, package, activations, renewal date, versions, last verification, account/renew/purchase/support links), automatic package detection for all three products from one ZIP.
+* One website per license: per-installation instance ID bound to the site address; clones and domain changes need their own activation; transfer by deactivating the old site.
+* Server-side entitlement in the MCP layer (all tools, ChatGPT Actions, upload links); WordPress permissions and SiteChat access controls are unchanged. Unlicensed sites keep their content, settings and public website; the License tab and license_status tool stay available.
+* Twice-daily verification with retry backoff and a configurable offline grace period (default 7, max 14 days); temporary outages are distinguished from revocation.
+* Native WordPress updates from odealing.com (Update URI), plugin details with changelog and requirements, protected download links, data kept on update.
+* License key encrypted at rest, masked in the UI, never exposed to the AI, REST or logs; TLS verification always on; parameters in the POST body.
 
 = 1.3.0 =
 * AI images straight into WordPress: ChatGPT file params (developer-mode apps, incl. generated images), Custom GPT openaiFileIdRefs (new uploadImages action), one-time upload links (PUT or multipart) for Claude, agents and scripts, signed/temporary URLs, base64 with sha256 check. See docs/IMAGE-UPLOADS.md.

@@ -9,7 +9,7 @@ Chat with Claude or ChatGPT to manage WordPress sites. You can write and edit pa
 | [`wordpress-plugin/`](wordpress-plugin) | **SiteChat MCP**, the WordPress plugin. It turns a site into a secure MCP server with 87 tools. |
 | [`claude-plugin/`](claude-plugin) | **SiteChat for WordPress**, the Claude plugin. One connector for all your sites, plus skills. |
 | [`tests/`](tests) | Automated tests: a simulated WordPress (187 checks) and a real WordPress on SQLite (`tests/real-wp`, 89 checks). |
-| [`docs/`](docs) | [Image uploads from ChatGPT & Claude](docs/IMAGE-UPLOADS.md): client capabilities, pipeline, security, error codes. |
+| [`docs/`](docs) | [Licensing](docs/LICENSING.md) (activation, store setup, API, architecture, tests) · [Image uploads from ChatGPT & Claude](docs/IMAGE-UPLOADS.md) |
 
 ## What it can do
 
@@ -33,12 +33,17 @@ Chat with Claude or ChatGPT to manage WordPress sites. You can write and edit pa
   - The **Sessions** tab shows what's active now, last activity and IP, and usage.
   - The **Activity** log records every action, confirmation, blocked call and rejected sign-in, with filters and CSV export.
 
+## License
+
+SiteChat MCP 2.0 is commercial software from [ODealing](https://odealing.com/): Monthly, Annual or Lifetime license, one website each. See [docs/LICENSING.md](docs/LICENSING.md).
+
 ## Install
 
 ### 1. WordPress (each site)
 1. Download `sitechat-mcp.zip` from [Releases](../../releases), or run `./build.sh`.
 2. In WordPress, go to **Plugins → Add New → Upload Plugin**, then Install and Activate. The site must use HTTPS.
-3. Go to **Settings → SiteChat MCP → Connection keys → Create key**.
+3. Go to **Settings → SiteChat MCP → License** and activate your license key.
+4. Go to **Settings → SiteChat MCP → Connection keys → Create key**.
 
 ### 2a. Claude (manage many sites)
 - Claude Code: run `/plugin marketplace add odealing/sitechat-mc`, then `/plugin install sitechat-wordpress@odealing`.
@@ -67,7 +72,8 @@ Full details are in [`wordpress-plugin/readme.txt`](wordpress-plugin/readme.txt)
 
 ```bash
 ./tests/run-all.sh   # PHP 7.4+ with pdo_sqlite, Node 18+
-./tests/real-wp/setup.sh && ./tests/real-wp/run.sh   # real WordPress (SQLite)
+./tests/license/run.sh                               # licensing: real WordPress + mock API Manager over HTTPS
+./tests/real-wp/setup.sh && ./tests/real-wp/run.sh   # features on real WordPress (needs the mock license server running)
 ./build.sh           # creates dist/sitechat-mcp.zip and dist/sitechat-wordpress.plugin
 ```
 

@@ -143,9 +143,9 @@ function scmcp_controls_fields(array $m) {
 
 function scmcp_settings_page() {
   $s = scmcp_settings();
-  $tab = sanitize_key($_GET['tab'] ?? 'keys');
+  $tab = sanitize_key($_GET['tab'] ?? (scmcp_license_entitled() ? 'keys' : 'license'));
   $tab = ['tools' => 'controls', 'log' => 'activity'][$tab] ?? $tab;
-  $tabs = ['keys' => 'Connection keys', 'sessions' => 'Sessions', 'activity' => 'Activity', 'controls' => 'Controls', 'settings' => 'Safety', 'connect' => 'Sign-in (OAuth)', 'secret' => 'Secret URL'];
+  $tabs = ['license' => 'License', 'keys' => 'Connection keys', 'sessions' => 'Sessions', 'activity' => 'Activity', 'controls' => 'Controls', 'settings' => 'Safety', 'connect' => 'Sign-in (OAuth)', 'secret' => 'Secret URL'];
   ?>
   <div class="wrap scmcp">
     <h1>SiteChat MCP <span class="sub">v<?php echo esc_html(SCMCP_VERSION); ?> · manage this site from ChatGPT &amp; Claude · by <a href="https://odealing.com/" target="_blank" rel="noopener">ODealing</a></span>
@@ -174,6 +174,7 @@ function scmcp_settings_page() {
     </style>
     <?php
     switch ($tab) {
+      case 'license': scmcp_license_tab(); break;
       case 'sessions': scmcp_tab_sessions(); break;
       case 'activity': scmcp_tab_activity(); break;
       case 'controls': scmcp_tab_controls($s); break;

@@ -148,6 +148,8 @@ function scmcp_call_tool($name, $args) {
   if (!isset($tools[$name])) return scmcp_tool_result(['error' => "Unknown tool: $name"], true);
   $t = $tools[$name];
   $GLOBALS['scmcp_log_kind'] = $t['mode'];
+  // Commercial license (in addition to — never instead of — WordPress capabilities and SiteChat permissions)
+  if (function_exists('scmcp_license_gate') && ($lic = scmcp_license_gate($name))) { scmcp_log($name, $args, false, $lic['error'], $start, 'license'); return scmcp_tool_result($lic, true); }
   $blocked = scmcp_tool_blocked($t);
   if ($blocked) { scmcp_log($name, $args, false, $blocked, $start, 'blocked'); return scmcp_tool_result(['error' => $blocked], true); }
   if ($limited = scmcp_rate_limited()) { scmcp_log($name, $args, false, $limited, $start, 'rate_limited'); return scmcp_tool_result(['error' => $limited], true); }

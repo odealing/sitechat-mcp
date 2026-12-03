@@ -82,6 +82,7 @@ function scmcp_upload_receive(WP_REST_Request $req) {
   global $wpdb;
   $fail = function ($code, $msg, $status) { return new WP_REST_Response(['ok' => false, 'code' => $code, 'error' => $msg], $status); };
   if (!scmcp_setting('enabled')) return $fail('disabled', 'SiteChat MCP is turned off on this site.', 503);
+  if (function_exists('scmcp_license_entitled') && !scmcp_license_entitled()) return $fail('license_required', scmcp_license_state_info()['message'], 403);
   $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . scmcp_uploads_table() . ' WHERE token_hash=%s', hash('sha256', (string)$req['token'])));
   if (!$row) return $fail('invalid_link', 'This upload link is not valid.', 404);
   if ($row->status !== 'pending') return $fail('link_used', 'This upload link was already used. Create a new one with media_upload_link.', 409);

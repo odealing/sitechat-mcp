@@ -37,7 +37,7 @@ check('Content & design key: builders/content/seo yes', in_array('builder_update
 check('Content & design key: no plugins/users/settings/db', !array_intersect(['plugin_install', 'plugins_list', 'user_save', 'option_update', 'db_query', 'settings_update'], $n), array_intersect(['plugin_install', 'plugins_list', 'user_save', 'option_update', 'db_query', 'settings_update'], $n));
 $cu = scmcp_create_key('SEO bot', 1, ['level' => 'custom', 'modules' => ['seo', 'system'], 'custom_readonly' => true]);
 $n = names($cu);
-check('custom: only chosen modules, read-only', $n && !array_diff($n, ['seo_status', 'seo_get', 'seo_audit', 'site_info', 'activity_log', 'sessions_list']), $n);
+check('custom: only chosen modules, read-only', $n && !array_diff($n, ['license_status', 'seo_status', 'seo_get', 'seo_audit', 'site_info', 'activity_log', 'sessions_list']), $n);
 
 echo "Pause, IP allowlist, expiry\n";
 $cid = $wpdb->get_var("SELECT client_id FROM wp_scmcp_clients WHERE name='Writer'");
