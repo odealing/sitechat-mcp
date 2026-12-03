@@ -46,7 +46,18 @@ check('key with several packages asks which one', !$r['ok'] && count($r['choose'
 $r = activate($SITE1, 'MULTI-TEST-KEY-0004', 2543);
 check('…then activates the chosen package', $r['ok'] && lic($SITE1)['l']['product_id'] === 2543, $r);
 deactivate($SITE1);
-$r = activate($SITE1, 'OTHERPRODUCT-KEY-0005'); check('key for another product is refused', !$r['ok'] && stripos($r['message'], 'not for SiteChat') !== false, $r);
+foreach (['off', 'empty'] as $plm) {
+  ctl('product_list', ['mode' => $plm]);
+  foreach (['MONTHLY-TEST-KEY-0001' => 2543, 'ANNUAL-TEST-KEY-0002' => 2544] as $tk => $tp) {
+    $r = activate($SITE1, $tk); $l = wp($SITE1, 'echo json_encode(scmcp_license_get()["product_id"]);');
+    check("store without product lookup ($plm): $tk still activates as $tp", $r['ok'] && (int)$l === $tp, $r);
+    wp($SITE1, 'echo json_encode(scmcp_license_deactivate(true));');
+  }
+  $r = activate($SITE1, 'NOPE-UNKNOWN-KEY-9999');
+  check("store without product lookup ($plm): unknown key gets clear causes, not the one-website hint", !$r['ok'] && strpos($r['message'], 'one website') === false && strpos($r['message'], 'Completed') !== false && strpos($r['message'], 'https://localhost/my-account/api-keys/') !== false, $r);
+}
+ctl('product_list', ['mode' => 'on']);
+$r = activate($SITE1, 'OTHERPRODUCT-KEY-0005'); check('key for another product is refused', !$r['ok'] && stripos($r['message'], 'did not find a SiteChat MCP license') !== false, $r);
 $r = activate($SITE1, 'NO-SUCH-KEY-12345'); check('unknown key refused with server message', !$r['ok'] && stripos($r['message'], 'could not be found') !== false, $r);
 $r = activate($SITE1, 'bad key!'); check('malformed key refused locally', !$r['ok'], $r);
 

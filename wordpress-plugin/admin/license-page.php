@@ -81,7 +81,7 @@ function scmcp_license_tab() {
       <div class="brand"><b>ODealing</b> · SiteChat MCP License</div>
       <span class="pill <?php echo esc_attr($tone); ?>"><?php echo esc_html($info['label']); ?></span>
     </div>
-    <?php if ($notice): ?><div class="msg <?php echo $notice['ok'] ? 'ok' : 'bad'; ?>"><?php echo esc_html($notice['message']); ?>
+    <?php if ($notice): ?><div class="msg <?php echo $notice['ok'] ? 'ok' : 'bad'; ?>"><?php echo wp_kses(make_clickable(nl2br(esc_html($notice['message']))), ['a' => ['href' => [], 'rel' => []], 'br' => []]); ?>
       <?php if (!empty($notice['server_unreachable'])): ?>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top:8px" onsubmit="return confirm('Remove the license from this site without contacting the server?')"><?php wp_nonce_field('scmcp_license'); ?><input type="hidden" name="action" value="scmcp_license"><input type="hidden" name="do" value="force_remove"><button class="btn danger"><?php esc_html_e('Remove from this site anyway', 'sitechat-mcp'); ?></button></form>
       <?php endif; ?></div><?php endif; ?>

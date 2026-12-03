@@ -224,17 +224,22 @@ function scmcp_license_activate($key, $product_id = 0) {
       }
       $product_id = $d['products'][0]['product_id']; $title = $d['products'][0]['title'];
     } else {
-      // product_list unsupported or returned nothing for our products: try each package with the documented activate call
+      // product_list unsupported or returned nothing for our products: try every package with the documented activate call.
+      // "No licensing resources exist" only means "not this package", so keep going; stop only on a real refusal.
+      $last = isset($d['error']) ? (string)$d['error'] : '';
       foreach (array_keys($ours) as $pid) {
         $r = SCMCP_License_Client::activate($key, $pid, $instance);
         if (!$r['ok']) return ['ok' => false, 'message' => 'Could not reach the license server: ' . $r['message']];
         if (!empty($r['body']['success']) && !empty($r['body']['activated'])) return scmcp_license_after_activate($key, $pid, $instance, $r['body'], '');
-        $err = strtolower(SCMCP_License_Client::error_text($r['body']));
-        if (strpos($err, 'product') === false || strpos($err, 'not') === false) { // a real refusal for this product (e.g. no activations left)
-          return ['ok' => false, 'message' => scmcp_license_explain(SCMCP_License_Client::error_text($r['body']))];
+        $err = SCMCP_License_Client::error_text($r['body']);
+        if (stripos($err, 'already') !== false) {
+          $s = SCMCP_License_Client::status($key, $pid, $instance);
+          if ($s['ok'] && !empty($s['body']['success']) && ($s['body']['status_check'] ?? '') === 'active') return scmcp_license_after_activate($key, $pid, $instance, $s['body'], '');
         }
+        if (scmcp_license_is_not_found($err)) { $last = $err; continue; }
+        return ['ok' => false, 'message' => scmcp_license_explain($err)];
       }
-      return ['ok' => false, 'message' => 'This license key is not for SiteChat MCP' . (isset($d['error']) ? ' (' . $d['error'] . ')' : '') . '. Check the key in your ODealing account → API Keys.'];
+      return ['ok' => false, 'message' => scmcp_license_not_found_message($last)];
     }
   }
   $r = SCMCP_License_Client::activate($key, $product_id, $instance);
@@ -247,14 +252,33 @@ function scmcp_license_activate($key, $product_id = 0) {
       $s = SCMCP_License_Client::status($key, $product_id, $instance);
       if ($s['ok'] && !empty($s['body']['success']) && ($s['body']['status_check'] ?? '') === 'active') return scmcp_license_after_activate($key, $product_id, $instance, $s['body'], $title);
     }
+    if (scmcp_license_is_not_found($err)) return ['ok' => false, 'message' => scmcp_license_not_found_message($err)];
     return ['ok' => false, 'message' => scmcp_license_explain($err)];
   }
   return scmcp_license_after_activate($key, $product_id, $instance, $b, $title);
 }
 
+/** The store has no license for this key + package (wrong key, wrong package, unpaid order, inactive subscription). */
+function scmcp_license_is_not_found($err) {
+  $e = strtolower((string)$err);
+  foreach (['no licensing resources', 'no api resources', 'could not be found', 'not found', 'does not exist', 'invalid api key', 'no resources'] as $n) if (strpos($e, $n) !== false) return true;
+  return false;
+}
+
+function scmcp_license_not_found_message($server = '') {
+  $L = scmcp_license_links();
+  return "The license server did not find a SiteChat MCP license for this key (tried Lifetime, Annual and Monthly). Please check:\n"
+    . "• the key is copied exactly from " . $L['api_keys'] . " (no spaces; the API key shown for your SiteChat MCP order or your Master API Key)\n"
+    . "• the order is Completed (not Pending payment, On hold or Processing) and, for Monthly or Annual, the subscription is Active: " . $L['account'] . "\n"
+    . "• the license still has an unused activation\n"
+    . "Need a license? " . $L['shop']
+    . ($server !== '' ? "\n(License server said: " . $server . ')' : '');
+}
+
 function scmcp_license_explain($err) {
   $e = strtolower($err);
-  if (strpos($e, 'remaining') !== false || strpos($e, 'exceed') !== false || strpos($e, 'limit') !== false || strpos($e, 'no activations') !== false)
+  if (scmcp_license_is_not_found($err)) return scmcp_license_not_found_message($err);
+  if (strpos($e, 'cannot activate') !== false || strpos($e, 'no activations remaining') !== false || strpos($e, 'exceed') !== false || strpos($e, 'limit') !== false)
     return $err . ' — Each license allows one website. Deactivate the old website first (in its SiteChat MCP → License tab, or at ' . scmcp_license_links()['api_keys'] . '), then activate this one.';
   return $err;
 }

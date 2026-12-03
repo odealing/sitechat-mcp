@@ -21,6 +21,7 @@ SECRET = os.urandom(32)
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_LOCK = threading.Lock()
 
+NO_RES = "No licensing resources exist. Login to My Account to verify there are activations remaining, and the license key and product ID are correct."  # exact text from odealing.com (Kestrel API Manager)
 PRODUCTS = {2543: "SiteChat MCP Monthly", 2544: "SiteChat MCP Annual", 2542: "SiteChat MCP Lifetime"}
 
 def fresh_state():
@@ -64,6 +65,10 @@ def handle_api(p, host):
     k = STATE["keys"].get(key)
     pid = int(p.get("product_id") or 0)
     inst = p.get("instance", "")
+    if action == "product_list" and STATE.get("product_list") == "off":
+        return err(NO_RES)
+    if action == "product_list" and STATE.get("product_list") == "empty":
+        return {"success": True, "data": {"product_list": []}}
     if action == "product_list":
         if not k or not any(r["active"] for r in k["resources"]):
             return err("No API resources exist.")
@@ -84,8 +89,8 @@ def handle_api(p, host):
             return err("The API Key could not be deactivated.")
         if not r:
             if not any(x["product_id"] == pid for x in k["resources"]):
-                return err("The product ID %d could not be found for this API Key." % pid)
-            return err("No API resources exist.")
+                return err(NO_RES)
+            return err(NO_RES)
         if action == "activate":
             if inst in k["activations"]:
                 return err("Cannot activate API Key. The API Key has already been activated with the same unique instance ID sent with this request.")
@@ -219,6 +224,7 @@ class H(BaseHTTPRequestHandler):
             elif op == "reactivate":
                 for r in k["resources"]: r["active"] = True; r["sub_status"] = "active" if r["sub"] else None
             elif op == "outage": STATE["outage"] = b["mode"]
+            elif op == "product_list": STATE["product_list"] = b["mode"]
             elif op == "transport": STATE["transport"] = b["mode"]
             elif op == "release": STATE["release"] = b["version"]
             elif op == "log":
