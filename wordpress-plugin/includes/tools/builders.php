@@ -405,3 +405,44 @@ scmcp_tool(['module' => 'content', 'cap' => 'edit_posts', 'name' => 'page_check'
     $out['rendered_by'] = array_keys(array_filter($marks, function ($m) use ($html) { return strpos($html, $m) !== false; }));
     return $out;
   }]);
+
+/* ---------- Additional CSS (Appearance → Customize → Additional CSS) ---------- */
+function scmcp_css_denied_reason() {
+  $why = [];
+  if (defined('DISALLOW_UNFILTERED_HTML') && DISALLOW_UNFILTERED_HTML) $why[] = "wp-config.php sets DISALLOW_UNFILTERED_HTML to true (remove that line or set it to false, if your host allows)";
+  if (is_multisite() && !is_super_admin()) $why[] = 'on a multisite network only Super Admins can edit Additional CSS';
+  if (!current_user_can('manage_options')) $why[] = 'the AI connection acts as a user who is not an Administrator';
+  if (!$why) $why[] = 'a security or role plugin, or your host, removes the "edit_css" permission';
+  return 'WordPress does not allow this connection to edit Additional CSS (it needs the "edit_css" permission). Likely reason: ' . implode('; ', $why) . '. '
+    . 'Usual causes: DISALLOW_UNFILTERED_HTML set in wp-config.php, a multisite network (Super Admin only), or a connection approved by a user who is not an Administrator. '
+    . 'Nothing was changed. Fix one of these, or reconnect the AI while signed in as an Administrator. Alternatives: add the CSS in the page builder\'s own custom CSS box, or in a child theme\'s style.css.';
+}
+function scmcp_css_validate($css) {
+  if (preg_match('#</?\s*(style|script)|<\?php|<\s*[a-z!]#i', $css)) scmcp_fail('That is not plain CSS: HTML tags such as <style> or <script> are not allowed in Additional CSS. Send only CSS rules.');
+  $plain = preg_replace(['#/\*.*?\*/#s', '#"(?:\\\\.|[^"\\\\])*"#', "#'(?:\\\\.|[^'\\\\])*'#"], '', $css);
+  if (strpos($plain, '/*') !== false) scmcp_fail('The CSS has an unclosed /* comment.');
+  if (substr_count($plain, '{') !== substr_count($plain, '}')) scmcp_fail('The CSS has unbalanced braces: ' . substr_count($plain, '{') . ' "{" and ' . substr_count($plain, '}') . ' "}". Nothing was changed.');
+}
+scmcp_tool(['module' => 'builders', 'cap' => 'edit_theme_options', 'name' => 'custom_css_get', 'title' => 'Read Additional CSS',
+  'desc' => 'Returns the site\'s Additional CSS (Appearance → Customize → Additional CSS) for the active theme, and whether this connection is allowed to change it.',
+  'props' => [],
+  'run' => function ($a) {
+    return ['theme' => get_stylesheet(), 'css' => (string)wp_get_custom_css(), 'can_edit' => current_user_can('edit_css'), 'note' => current_user_can('edit_css') ? '' : scmcp_css_denied_reason()];
+  }]);
+scmcp_tool(['module' => 'builders', 'cap' => 'edit_theme_options', 'name' => 'custom_css_set', 'title' => 'Change Additional CSS', 'mode' => 'write', 'req' => ['css'],
+  'desc' => 'Changes the site-wide Additional CSS (Appearance → Customize → Additional CSS) of the active theme. Use this for custom CSS — never edit the custom_css post or options directly. mode "append" (default) adds the CSS at the end; "replace" swaps all of it (needs confirm; the previous CSS is returned so it can be restored). Plain CSS only. WordPress keeps a revision of each change.',
+  'props' => ['css' => ['type' => 'string'], 'mode' => ['type' => 'string', 'enum' => ['append', 'replace']], 'confirm' => ['type' => 'boolean']],
+  'run' => function ($a) {
+    if (!current_user_can('edit_css')) scmcp_fail(scmcp_css_denied_reason(), 'css_permission_denied');
+    $css = str_replace("\r\n", "\n", (string)$a['css']);
+    scmcp_css_validate($css);
+    $mode = ($a['mode'] ?? 'append') === 'replace' ? 'replace' : 'append';
+    $prev = (string)wp_get_custom_css();
+    if ($mode === 'replace' && $prev !== '') scmcp_require_confirm($a, 'replace all Additional CSS (' . strlen($prev) . ' characters) of theme ' . get_stylesheet());
+    $new = $mode === 'replace' ? $css : rtrim($prev) . ($prev !== '' ? "\n\n" : '') . $css;
+    scmcp_css_validate($new);
+    $r = wp_update_custom_css_post($new);
+    if (is_wp_error($r)) scmcp_fail('WordPress refused the CSS: ' . $r->get_error_message());
+    if (function_exists('scmcp_purge_all')) scmcp_purge_all();
+    return ['ok' => true, 'theme' => get_stylesheet(), 'mode' => $mode, 'css' => (string)wp_get_custom_css(), 'previous_css' => $prev];
+  }]);

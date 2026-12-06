@@ -7,3 +7,5 @@ add_filter('http_request_args', function ($a, $url) {
 }, 10, 2);
 add_filter('http_allowed_safe_ports', function ($p) { $p[] = 8443; return $p; });
 add_filter('scmcp_license_api_url', function ($u) { $o = get_option('scmcp_test_api_url'); return $o ?: $u; });
+// Tests can simulate a site where WordPress withholds edit_css (e.g. DISALLOW_UNFILTERED_HTML)
+add_filter('map_meta_cap', function ($caps, $cap) { if ($cap === 'edit_css' && get_option('scmcp_test_no_edit_css')) return ['do_not_allow']; return $caps; }, 10, 2);

@@ -29,7 +29,7 @@ function scmcp_tool(array $t) {
 function scmcp_modules() {
   return [
     'content' => ['Posts, pages & comments', 'Write and edit posts, pages and custom post types, categories, tags, comments, revisions, search & replace, live page checks.'],
-    'builders' => ['Page builders', 'Elementor, WPBakery / Visual Composer, Divi, Beaver Builder, Bricks, Oxygen, Avada and block editor layouts, templates and global styles.'],
+    'builders' => ['Page builders', 'Elementor, WPBakery / Visual Composer, Divi, Beaver Builder, Bricks, Oxygen, Avada and block editor layouts, templates, global styles and Additional CSS.'],
     'media' => ['Media library', 'Upload, edit, alt text, delete images and files.'],
     'seo' => ['SEO & redirects', 'Yoast, Rank Math, All in One SEO, SEOPress, The SEO Framework, audits and redirects.'],
     'menus' => ['Menus', 'Navigation menus and menu items.'],

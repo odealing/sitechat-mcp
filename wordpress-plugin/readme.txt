@@ -127,6 +127,7 @@ SiteChat MCP requires a license from ODealing (Monthly, Annual or Lifetime; one 
 == Changelog ==
 
 = 2.0.0 =
+* New: Additional CSS tools (custom_css_get / custom_css_set) so the AI changes Appearance → Customize → Additional CSS the proper way, with validation, undo text and a clear explanation when WordPress withholds the edit_css permission.
 * Fix: activating an Annual or Monthly key could stop after trying the Lifetime package and show "No licensing resources exist" with a misleading "one website" hint. All three packages are now tried, and a key that matches none gets a clear checklist with links.
 * When the license is not active, ChatGPT and Claude only see the license_status tool and show the user a clear message with links to the Shop (https://odealing.com/shop/), My Account (https://odealing.com/my-account/) and License keys (https://odealing.com/my-account/api-keys/).
 * When unlicensed, every SiteChat screen except License shows a locked panel; Sessions stays available so connections can still be paused or revoked. Feature settings, new connection keys, activity export and new AI sign-in approvals are blocked.

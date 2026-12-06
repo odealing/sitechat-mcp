@@ -47,6 +47,10 @@ Never pass a local path (`/mnt/data/…`, `C:\…`, `~/…`) as a URL: the site 
 - Never invent image URLs. If there is no real image, ask the user for one or leave it out. Write alt text that describes the image.
 - Page builder pages: use `builder_add_section` image widgets or `builder_update` with the media id/URL.
 
+## Custom CSS
+
+For site-wide custom CSS use `custom_css_get` then `custom_css_set` (append by default; `mode: replace` needs confirm and returns `previous_css` for undo). Never edit the `custom_css` post or options directly. If it returns `css_permission_denied`, show the user the reason it gives (WordPress withholds `edit_css`, e.g. `DISALLOW_UNFILTERED_HTML` in wp-config.php, multisite, or a non-Administrator connection) and offer the alternatives it lists; do not try to get around it.
+
 ## Writing content
 
 - Create posts and pages as **drafts** unless the user says publish. Use block-editor HTML (paragraphs, headings, lists) in `content`.
